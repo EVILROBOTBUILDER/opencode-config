@@ -80,11 +80,37 @@ const EXCLUDE = new Set(DECISION.exclude_protocol.map((e) => e.model));
 const crypto = require('crypto');
 const DECISION_SHA = crypto.createHash('sha256').update(fs.readFileSync(DECISION_JSON)).digest('hex');
 const WRITER_SHA = crypto.createHash('sha256').update(fs.readFileSync(__filename)).digest('hex');
+// 2026-10-20 00:5x (Swan): THE WRITER NOW REFUSES TO WRITE ON DRIFT.
+// It used to PRINT a note and write anyway. That is doctrine R-15 in its purest
+// form: a check that does not block is a log line, not a check - and the drift
+// checker that WOULD have flagged it lives in the 01:40 fleet-mission-check timer,
+// so a writer edited at 23:59 was rendered at 00:00:09 and noticed at 01:40, after
+// the tree had already been written. THE ORDER WAS INVERTED: the check that detects
+// the drift ran AFTER the thing the drift would have corrupted.
+// THIS IS THE FIX: one die(), and the 00:00 sync can no longer render an
+// unrecorded writer. The sanctioned way to change the writer is unchanged -
+// edit, run fleet/ops/sync-roster-baseline.sh, commit - and this gate is what
+// makes that procedure BINDING instead of advisory.
+const BASELINE_PATH = process.env.ROSTER_BASELINE
+  || '/home/mark/projects/fleet-control/fleet/ops/roster-sync.baseline.js';
+let BASELINE_SHA = null;
+try {
+  BASELINE_SHA = crypto.createHash('sha256').update(fs.readFileSync(BASELINE_PATH)).digest('hex');
+} catch (e) {
+  die('tracked baseline missing or unreadable (' + e.message + '): ' + BASELINE_PATH
+      + '. Run fleet/ops/sync-roster-baseline.sh and commit before the writer will write.');
+}
+if (WRITER_SHA !== BASELINE_SHA) {
+  die('writer differs from the tracked baseline (' + BASELINE_PATH + '): live='
+      + WRITER_SHA.slice(0, 16) + ' baseline=' + BASELINE_SHA.slice(0, 16)
+      + '. The change is not recorded, so this run is refused. Record it: edit the writer, run'
+      + ' fleet/ops/sync-roster-baseline.sh, git commit - and if a policy element changed,'
+      + ' ADR-002 must change with it.');
+}
 console.log('roster-sync: policy from ' + DECISION.id + ' decision_sha256[0:16]=' + DECISION_SHA.slice(0, 16)
   + ' writer_sha256[0:16]=' + WRITER_SHA.slice(0, 16)
-  + (WRITER_SHA !== ((DECISION.writer_contract || {}).baseline_sha256)
-      ? ' [NOTE: writer differs from the recorded baseline - the drift checker will flag it]'
-      : ' [writer matches the recorded baseline]'));
+  + ' baseline_sha256[0:16]=' + BASELINE_SHA.slice(0, 16)
+  + ' [writer matches the tracked baseline]');
 // Official Go pricing (input/output per 1M tokens). Source: opencode.ai/v2/docs/console/go
 const PRICING = {
   // 2026-10-19 23:2x (Swan): minimax-m3.1-flash-free was LIVE and UNPRICED - the fleet's
