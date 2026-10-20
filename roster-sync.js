@@ -273,7 +273,10 @@ https.get(GO_BASE_URL + '/models', { headers: { authorization: 'Bearer ' + key, 
         pv.headers = { ...(pv.headers || {}), 'x-opencode-session': sessionHeader(acct) }; // MERGE — the old form clobbered any other header (L100 latent trap)
         pv.models = next;
       }
-      const backup = CONFIG + '.bak-' + new Date().toISOString().slice(0, 10);
+      // PART 3 (IDEMPOTENCE): the backup name must carry a TIME. The old name was a UTC
+        // DATE, so two runs on one UTC day wrote the SAME file and copyFileSync OVERWROTE
+        // - the first run's only record was destroyed by the second.
+        const backup = CONFIG + '.bak-' + new Date().toISOString().replace(/:/g, '').replace(/\..*$/, 'Z');
       fs.copyFileSync(CONFIG, backup);
       const tmp = CONFIG + '.tmp';
       fs.writeFileSync(tmp, '// auto-managed by roster-sync.mjs — do not hand-edit model lists\n'
@@ -333,27 +336,51 @@ if (_checkRc !== 0) {
 // (The journal is NOT empty - the 00:00 timer run is in it. The 19:52 run is not,
 // because it was not the timer. That is the distinction, and it is the whole reason
 // the receipt has to live in the writer.)
-const RECEIPT_DIR = '/home/mark/.config/opencode/.roster-receipts';
+const RECEIPT_DIR = process.env.FLEET_WRITER_RECEIPT_DIR || '/home/mark/.config/opencode/receipts';
 try {
   fs.mkdirSync(RECEIPT_DIR, { recursive: true });
-  const _before = crypto.createHash('sha256').update(fs.readFileSync(CONFIG)).digest('hex');
   const _rcpt = {
-    at: new Date().toISOString(),
-    trigger: process.env.ROSTER_TRIGGER || 'manual-or-unspecified',
-    decision_id: DECISION.id,
-    decision_sha256: DECISION_SHA,
-    writer_sha256: WRITER_SHA,
-    target: CONFIG,
-    accounts: ACCOUNTS,
-    roster_size: roster.length,
-    excluded: Array.from(EXCLUDE),
-    models_per_account: ACCOUNTS.map((a) => Object.keys((doc.providers[a] || {}).models || {}).length),
-    new_models_added: changed,
-    before_sha256: _before,
-    after_sha256: crypto.createHash('sha256').update(fs.readFileSync(CONFIG)).digest('hex'),
-    gate: 'check-roster-tree-state.py rc=0 against the temp file, before the rename',
-  };
-  fs.writeFileSync(RECEIPT_DIR + '/' + _rcpt.at.replace(/[:.]/g, '-') + '.json',
+          at: new Date().toISOString(),
+          // THE 4-PART RULE (Hornet, 2026-10-19 23:1x): receipt, attribution, idempotence,
+          // precedent. THE FIELD NAMES ARE THE SPEC'S NAMES - a file without them is a FILE,
+          // not a receipt. (My first receipt used my own names: at/trigger/before_sha256/...
+          // - the same "wrong shape" defect as everything else tonight.)
+          // ATTRIBUTION: the 21:00 render's author was unrecoverable. So: the invoking
+          // identity, the trigger kind, the parent command line and the pid - together,
+          // because any ONE of them alone can be absent.
+          // ATTRIBUTION MUST NOT TRUST AN INHERITED ENVIRONMENT. A manual run launched from
+          // the gateway inherits the GATEWAY's systemd INVOCATION_ID - so my own manual run
+          // was recorded as 'timer'. That is the 21:00 render's defect in a new costume: a
+          // receipt that can be wrong about who ran it. ⇒ A RUN THAT SAYS WHO TRIGGERED IT
+          // IS NOT A TIMER RUN. Only an unstamped run with an inherited INVOCATION_ID may
+          // call itself a timer, and it says so explicitly.
+          invocation: (process.env.ROSTER_TRIGGER || '').toLowerCase().includes('timer') ? 'timer'
+                      : (process.env.ROSTER_TRIGGER ? 'manual'
+                      : (process.env.INVOCATION_ID ? 'timer (inherited INVOCATION_ID - the caller did not stamp it)' : 'manual')),
+          author: process.env.ROSTER_AUTHOR || process.env.USER || process.env.LOGNAME || 'unknown',
+          author_source: process.env.ROSTER_AUTHOR ? 'ROSTER_AUTHOR (stamped by the caller)'
+                        : (process.env.INVOCATION_ID ? 'systemd INVOCATION_ID=' + process.env.INVOCATION_ID : 'environment USER/LOGNAME'),
+          trigger: process.env.ROSTER_TRIGGER || (process.env.INVOCATION_ID ? 'systemd-timer' : 'manual-or-unspecified'),
+          host: require('os').hostname(),
+          pid: process.pid,
+          parent_pid: process.ppid,
+          parent_cmd: (() => { try { return require('fs').readFileSync('/proc/' + process.ppid + '/cmdline', 'utf8').replace(/\0/g, ' ').trim(); } catch (e) { return 'unknown'; } })(),
+          decision_id: DECISION.id,
+          decision_sha: DECISION_SHA,
+          writer_sha: WRITER_SHA,
+          target: CONFIG,
+          roster_count: roster.length,
+          account_model_counts: Object.fromEntries(ACCOUNTS.map((a) => [a, Object.keys((doc.providers[a] || {}).models || {}).length])),
+          excluded: Array.from(EXCLUDE),
+          new_models_added: changed,
+          // tree_sha_before is the BACKUP FILE - copyFileSync(CONFIG, backup) happens BEFORE
+          // the write, so the backup IS the before state. Reading CONFIG after the rename
+          // gives before == after, which is a receipt that cannot show a change.
+          tree_sha_before: crypto.createHash('sha256').update(fs.readFileSync(backup)).digest('hex'),
+          tree_sha_after: crypto.createHash('sha256').update(fs.readFileSync(CONFIG)).digest('hex'),
+          gate: 'check-roster-tree-state.py rc=0 against the temp file, before the rename',
+        };
+  fs.writeFileSync(RECEIPT_DIR + '/' + String(_rcpt.at).replace(/[:.]/g, '-') + '.json',
     JSON.stringify(_rcpt, null, 2) + '\n');
 } catch (e) {
   console.error('roster-sync: WARNING - could not write the receipt: ' + e.message);
