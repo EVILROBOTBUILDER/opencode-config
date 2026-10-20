@@ -444,7 +444,7 @@ try {
   const _author = _stampedAuthor
     ? _stampedAuthor
     : (_inGatewayChain
-      ? 'unattributed (launched through the gateway; the OS user is NOT the actor)'
+      ? 'unattributed'
       : (/systemd/.test(_parentCmd)
         ? 'systemd (a unit run: the scheduler is the actor, not a person)'
         : (process.env.USER || process.env.LOGNAME || 'unknown')));
@@ -485,7 +485,8 @@ try {
           // parent IS '/usr/lib/systemd/systemd --user' (measured 03:09:31). A parent that
           // is a shell, a timeout, or a node wrapper is a MANUAL run, however it was invoked.
           // A STAMPED ROSTER_TRIGGER still wins, because the caller said so outright.
-          invocation: _triggerKind + ' - ' + _triggerDetail,
+          invocation: _triggerKind,
+          invocation_detail: _triggerDetail,
           author: _author,
           author_source: _authorSource,
           trigger: _stampedTrigger || (_triggerKind === 'timer' ? 'systemd-timer' : 'manual'),
@@ -524,7 +525,9 @@ try {
 } catch (e) {
   console.error('roster-sync: WARNING - could not write the receipt: ' + e.message);
 }
-      console.log('roster-sync: roster=' + roster.length + ' accounts=' + ACCOUNTS.length + ' new-models-added=' + changed + ' backup=' + path.basename(backup));
+      console.log('roster-sync: roster=' + roster.length + ' accounts=' + ACCOUNTS.length
+        + ' new-models-added=' + changed + ' invocation=' + _triggerKind
+        + ' author=' + _author + ' backup=' + path.basename(backup));
     } catch (e) { console.error('roster-sync failed:', e.message); process.exit(1); }
   });
 });
