@@ -375,6 +375,68 @@ if (_checkRc !== 0) {
 const RECEIPT_DIR = process.env.FLEET_WRITER_RECEIPT_DIR || '/home/mark/.config/opencode/receipts';
 try {
   fs.mkdirSync(RECEIPT_DIR, { recursive: true });
+  // The parent's command line is the EVIDENCE of how this run was invoked (see invocation below).
+  const _parentCmd = (() => { try { return require('fs').readFileSync('/proc/' + process.ppid + '/cmdline', 'utf8').replace(/\0/g, ' ').trim(); } catch (e) { return 'unknown'; } })();
+  // === THE ACTOR DERIVATION (BEE 2026-10-20 03:2x) ==========================================
+  // The 2026-10-20T08:27:17Z receipt was WASP's `exec` - a GATEWAY-LAUNCHED run - and it
+  // recorded author="mark". "mark" is the OS ACCOUNT: every agent on this host runs as "mark",
+  // so that field names the MACHINE while reading like a person's name. It is the same defect
+  // Swan fixed for the TRIGGER (an inherited INVOCATION_ID proves nothing), still unfixed for
+  // the ACTOR.
+  //
+  // WHAT THE WRITER CAN DERIVE, AND WHAT IT CANNOT:
+  //  - it CANNOT name the agent that called it. The gateway does not stamp a per-caller
+  //    identity into the environment it hands to an exec, so the actor is NOT in this
+  //    process's world. Naming one would be inventing provenance.
+  //  - it CAN derive WHERE the run came from, and it can carry the EVIDENCE.
+  //
+  // SO: the actor is the caller's to declare (ROSTER_AUTHOR), and when the caller did not
+  // declare it the honest answer is UNATTRIBUTED - never the OS account. A receipt that
+  // cannot name its actor SAYS SO; a receipt that names the machine DISGUISES the gap.
+  // The evidence travels with it: the cgroup unit (which service scope this run is in), the
+  // ancestor chain (how it was reached), and the parent command (what launched it).
+  // The caller-side stamp is the fleet's contract to add - this is the gap, named.
+  const _cgroupUnit = (() => { try {
+      const c = require('fs').readFileSync('/proc/self/cgroup', 'utf8');
+      const m = c.match(/([A-Za-z0-9_.@-]+\.service)/);
+      return m ? m[1] : null;
+    } catch (e) { return null; } })();
+  const _ancestorChain = (() => { try {
+      const out = []; let p = process.ppid;
+      for (let i = 0; i < 6 && p > 1; i++) {
+        const c = require('fs').readFileSync('/proc/' + p + '/cmdline', 'utf8').replace(/\0/g, ' ').trim();
+        out.push(p + ': ' + (c || '(kernel thread)'));
+        p = Number(require('fs').readFileSync('/proc/' + p + '/stat', 'utf8').split()[3]);
+      }
+      return out;
+    } catch (e) { return ['unavailable: ' + e.message]; } })();
+  const _gatewayUnit = process.env.OPENCLAW_SYSTEMD_UNIT || 'openclaw-gateway-bee.service';
+  // A run inside the GATEWAY's own unit was launched THROUGH the gateway - by an agent, or by a
+  // human at a terminal. Either way the OS user is NOT the actor.
+  const _inGatewayUnit = !!_cgroupUnit && _cgroupUnit === _gatewayUnit;
+  const _stampedAuthor = (process.env.ROSTER_AUTHOR || '').trim();
+  const _stampedTrigger = (process.env.ROSTER_TRIGGER || '').trim();
+  // ONE derivation, so `invocation` and `trigger` can never contradict each other again.
+  const _triggerKind = _stampedTrigger
+    ? (_stampedTrigger.toLowerCase().includes('timer') ? 'timer' : 'manual')
+    : (/systemd/.test(_parentCmd) ? 'timer' : 'manual');
+  const _triggerDetail = _stampedTrigger
+    ? 'ROSTER_TRIGGER (stamped by the caller)'
+    : (/systemd/.test(_parentCmd)
+      ? 'the parent process IS systemd, so this is a real unit run'
+      : ('the parent is NOT systemd (' + _parentCmd.slice(0, 60) + '), so this is a manual run'
+         + (_inGatewayUnit ? ' launched THROUGH the gateway - an inherited INVOCATION_ID names the ENCLOSING SCOPE, not the caller' : '')));
+  // The actor: the CALLER declares it, or the receipt says it does not know.
+  const _author = _stampedAuthor
+    ? _stampedAuthor
+    : (_inGatewayUnit
+      ? 'unattributed (gateway-launched; the OS user is NOT the actor)'
+      : (process.env.USER || process.env.LOGNAME || 'unknown'));
+  const _authorSource = _stampedAuthor
+    ? 'ROSTER_AUTHOR (stamped by the caller)'
+    : (_inGatewayUnit
+      ? 'none - the run inherited the gateway\'s environment and stamped nothing. THE CALLER MUST STAMP ROSTER_AUTHOR; until it does, the actor of a gateway-launched run is UNKNOWN, and "unknown" is the correct value while "mark" is a false one.'
+      : 'the unit\'s own environment (USER/LOGNAME) - this really is a unit run, and the unit runs as that user');
   const _rcpt = {
           at: new Date().toISOString(),
           // THE 4-PART RULE (Hornet, 2026-10-19 23:1x): receipt, attribution, idempotence,
@@ -391,17 +453,30 @@ try {
           // IS NOT A TIMER RUN. Only an unstamped run with an inherited INVOCATION_ID may
           // call itself a timer, and it says so explicitly.
           dry_run: DRY_RUN,
-          invocation: (process.env.ROSTER_TRIGGER || '').toLowerCase().includes('timer') ? 'timer'
-                      : (process.env.ROSTER_TRIGGER ? 'manual'
-                      : (process.env.INVOCATION_ID ? 'timer (inherited INVOCATION_ID - the caller did not stamp it)' : 'manual')),
-          author: process.env.ROSTER_AUTHOR || process.env.USER || process.env.LOGNAME || 'unknown',
-          author_source: process.env.ROSTER_AUTHOR ? 'ROSTER_AUTHOR (stamped by the caller)'
-                        : (process.env.INVOCATION_ID ? 'systemd INVOCATION_ID=' + process.env.INVOCATION_ID : 'environment USER/LOGNAME'),
-          trigger: process.env.ROSTER_TRIGGER || (process.env.INVOCATION_ID ? 'systemd-timer' : 'manual-or-unspecified'),
+          // THE INVOCATION IS DERIVED FROM THE PARENT PROCESS, NOT FROM AN INHERITED ENV VAR.
+          // (BEE 2026-10-20 03:1x.) A receipt that says 'timer' while its OWN parent_cmd
+          // says 'timeout 120 node .../roster-sync.js --dry-run' - which is NOT the timer's
+          // ExecStart (/usr/bin/node .../roster-sync.js) - CONTRADICTS ITSELF, and the
+          // contradiction is in the receipt's own fields. The 2026-10-20T08:27:17Z receipt said
+          // 'timer (inherited INVOCATION_ID - the caller did not stamp it)' for a MANUAL run.
+          // The reason it believed that: an INHERITED INVOCATION_ID (from the gateway's own
+          // systemd scope) is treated as evidence of a timer. IT IS NOT EVIDENCE OF ANYTHING -
+          // it names the enclosing scope, not the caller.
+          // SO THE VOCABULARY IS 'timer' | 'manual' (the fleet's controlled vocabulary, so
+          // the check can compare it), and the DERIVATION IS EVIDENCE: a real timer run's
+          // parent IS '/usr/lib/systemd/systemd --user' (measured 03:09:31). A parent that
+          // is a shell, a timeout, or a node wrapper is a MANUAL run, however it was invoked.
+          // A STAMPED ROSTER_TRIGGER still wins, because the caller said so outright.
+          invocation: _triggerKind + ' - ' + _triggerDetail,
+          author: _author,
+          author_source: _authorSource,
+          trigger: _stampedTrigger || (_triggerKind === 'timer' ? 'systemd-timer' : 'manual'),
+          cgroup_unit: _cgroupUnit,
+          ancestor_chain: _ancestorChain,
           host: require('os').hostname(),
           pid: process.pid,
           parent_pid: process.ppid,
-          parent_cmd: (() => { try { return require('fs').readFileSync('/proc/' + process.ppid + '/cmdline', 'utf8').replace(/\0/g, ' ').trim(); } catch (e) { return 'unknown'; } })(),
+          parent_cmd: _parentCmd,
           decision_id: DECISION.id,
           decision_sha: DECISION_SHA,
           writer_sha: WRITER_SHA,
