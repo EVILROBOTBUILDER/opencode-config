@@ -279,7 +279,85 @@ https.get(GO_BASE_URL + '/models', { headers: { authorization: 'Bearer ' + key, 
       fs.writeFileSync(tmp, '// auto-managed by roster-sync.mjs — do not hand-edit model lists\n'
         + '// policy source: ' + DECISION.id + ' decision_sha256[0:16]=' + DECISION_SHA.slice(0, 16) + '\n'
         + JSON.stringify(doc, null, 2) + '\n');
+      // THE GATE (2026-10-20 03:0x, Swan): THE WRITE IS GATED BY AN INDEPENDENT CHECK.
+// Hornet, 19:59: "the ordering is backwards for prevention: writer 00:00 -> probe
+// 00:01 -> drift check 01:40. Nothing gates the write." That was true then.
+// THE GATE IS NOT INSIDE THIS FUNCTION, and that is the whole point. A self-check
+// here would be TAUTOLOGICAL: the rendered tree is derived from the same in-memory
+// state a self-check would compare against, so it could not fail. That is exactly
+// the defect Hornet found in a different script - A CHECK THAT CANNOT FAIL IS NOT A
+// PASS - and I was about to build one.
+// SO THE CHECK IS A SEPARATE PROCESS with its own INDEPENDENT re-derivation of the
+// decision's rules, pointed at the TEMP file. The temp file becomes the live tree
+// ONLY if the check agrees. A check that only reports is a log line, not a check;
+// this one is wired INTO the write path, so it BLOCKS.
+// (It is BEE's check-roster-tree-state.py - the one Hornet called "the only thing
+// that could catch a tree/writer divergence" - promoted from a report at 01:40 to a
+// gate at 00:00:09. It also exits 3 on MEASURED-NOTHING, which is Hornet's
+// sibling clause already living in the code.)
+const TREE_CHECK = process.env.ROSTER_TREE_CHECK
+  || '/home/mark/projects/fleet-control/fleet/ops/check-roster-tree-state.py';
+let _checkOut = '';
+let _checkRc = 3;
+try {
+  const _r = require('child_process').spawnSync('python3', [TREE_CHECK], {
+    env: Object.assign({}, process.env, {
+      FLEET_TREE: tmp,
+      FLEET_ADR: DECISION_JSON,
+      FLEET_WRITER: __filename,
+      // STRICT: in the write path, staleness is a FAILURE. In the 01:40 report it is
+      // not - staleness is the sync's job. The same check, two meanings, and the mode is
+      // explicit at the call site AND in the verdict line. (Proven the hard way: the
+      // default mode let a fault-injected tree through and wrote it.)
+      FLEET_STRICT: '1',
+    }),
+    encoding: 'utf8',
+  });
+  _checkOut = String(_r.stdout || '') + String(_r.stderr || '');
+  _checkRc = _r.status === null ? 3 : _r.status;
+} catch (e) {
+  die('the tree gate could not be run (' + e.message + '). A gate that cannot run is not a pass.');
+}
+if (_checkRc !== 0) {
+  try { fs.unlinkSync(tmp); } catch (e) {}
+  die('the rendered tree did not satisfy the decision, so it was NOT written. The gate said:\n'
+      + _checkOut.trim());
+}
       fs.renameSync(tmp, CONFIG);
+      // THE RECEIPT (2026-10-20 03:0x, Swan): THE TRACE MUST COME FROM THE WRITER, NOT
+// FROM THE SCHEDULER. On 2026-10-19 19:52 a writer run landed that no journal
+// recorded - because the journal records the SCHEDULER's runs and that was a MANUAL
+// one - and the tree it wrote (removing gpt-5.6-luna and gpt-6-luna from all four
+// accounts) had to be reconstructed afterwards from backup forensics. A trace that
+// only exists when the run was scheduled is not a trace.
+// (The journal is NOT empty - the 00:00 timer run is in it. The 19:52 run is not,
+// because it was not the timer. That is the distinction, and it is the whole reason
+// the receipt has to live in the writer.)
+const RECEIPT_DIR = '/home/mark/.config/opencode/.roster-receipts';
+try {
+  fs.mkdirSync(RECEIPT_DIR, { recursive: true });
+  const _before = crypto.createHash('sha256').update(fs.readFileSync(CONFIG)).digest('hex');
+  const _rcpt = {
+    at: new Date().toISOString(),
+    trigger: process.env.ROSTER_TRIGGER || 'manual-or-unspecified',
+    decision_id: DECISION.id,
+    decision_sha256: DECISION_SHA,
+    writer_sha256: WRITER_SHA,
+    target: CONFIG,
+    accounts: ACCOUNTS,
+    roster_size: roster.length,
+    excluded: Array.from(EXCLUDE),
+    models_per_account: ACCOUNTS.map((a) => Object.keys((doc.providers[a] || {}).models || {}).length),
+    new_models_added: changed,
+    before_sha256: _before,
+    after_sha256: crypto.createHash('sha256').update(fs.readFileSync(CONFIG)).digest('hex'),
+    gate: 'check-roster-tree-state.py rc=0 against the temp file, before the rename',
+  };
+  fs.writeFileSync(RECEIPT_DIR + '/' + _rcpt.at.replace(/[:.]/g, '-') + '.json',
+    JSON.stringify(_rcpt, null, 2) + '\n');
+} catch (e) {
+  console.error('roster-sync: WARNING - could not write the receipt: ' + e.message);
+}
       console.log('roster-sync: roster=' + roster.length + ' accounts=' + ACCOUNTS.length + ' new-models-added=' + changed + ' backup=' + path.basename(backup));
     } catch (e) { console.error('roster-sync failed:', e.message); process.exit(1); }
   });
