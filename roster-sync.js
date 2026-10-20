@@ -443,7 +443,7 @@ const _author = _stampedAuthor
   : (_inGatewayChain
     ? 'unattributed'
     : (/systemd/.test(_parentCmd)
-      ? 'systemd (a unit run: the scheduler is the actor, not a person)'
+      ? 'systemd'
       : (process.env.USER || process.env.LOGNAME || 'unknown')));
 const _authorSource = _stampedAuthor
   ? 'ROSTER_AUTHOR (stamped by the caller)'
