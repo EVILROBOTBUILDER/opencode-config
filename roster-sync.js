@@ -78,6 +78,15 @@ const ALLOW = new Set(DECISION.allow.map((a) => a.model));
 const DENY_EXACT = new Set(DECISION.deny_exact.map((d) => d.model));
 const EXCLUDE = new Set(DECISION.exclude_protocol.map((e) => e.model));
 const crypto = require('crypto');
+// --dry-run IS HONOURED (BEE 2026-10-20 03:0x, on TQ-34's first finding, still open).
+// The flag was never parsed: `node roster-sync.js --dry-run` was ignored and it WROTE THE TREE
+// (it created a backup and regenerated all four accounts). Every "let me check what it would do"
+// was therefore a write. A writer that owns a file must offer a read-only mode, or the question
+// becomes the mutation. TQ-34, 2026-10-19 21:0x, recommendation (Wasp); the same defect is
+// visible in the 2026-10-20T08:27:17Z receipt, whose parent_cmd is `... --dry-run` and whose
+// tree_sha_before/tree_sha_after are equal - the tree was rewritten to the same bytes, and the
+// backup was taken anyway. A dry run that leaves a backup and a rewritten file is not a dry run.
+const DRY_RUN = process.argv.slice(2).some(a => a === '--dry-run' || a === '--dry');
 const DECISION_SHA = crypto.createHash('sha256').update(fs.readFileSync(DECISION_JSON)).digest('hex');
 const WRITER_SHA = crypto.createHash('sha256').update(fs.readFileSync(__filename)).digest('hex');
 // 2026-10-20 00:5x (Swan): THE WRITER NOW REFUSES TO WRITE ON DRIFT.
@@ -276,8 +285,25 @@ https.get(GO_BASE_URL + '/models', { headers: { authorization: 'Bearer ' + key, 
       // PART 3 (IDEMPOTENCE): the backup name must carry a TIME. The old name was a UTC
         // DATE, so two runs on one UTC day wrote the SAME file and copyFileSync OVERWROTE
         // - the first run's only record was destroyed by the second.
-        const backup = CONFIG + '.bak-' + new Date().toISOString().replace(/:/g, '').replace(/\..*$/, 'Z');
-      fs.copyFileSync(CONFIG, backup);
+        // A TIME alone is not enough: the timestamp above is truncated to whole SECONDS, so two
+        // runs in the same second collide. And copyFileSync OVERWRITES silently, so the first
+        // run's only record of the tree is destroyed by the second. So: time-of-day AND a
+        // random suffix, and COPYFILE_EXCL so a name that is somehow already taken REFUSES the
+        // write instead of destroying the earlier record. (Swan 2026-10-20 02:0x: "the name must
+        // carry time-of-day AND a random suffix, and the fix must also not silently reuse an
+        // existing name - because a second same-day run that finds its own name taken must not
+        // overwrite anything.")
+        const backup = CONFIG + '.bak-' + new Date().toISOString().replace(/:/g, '').replace(/\..*$/, 'Z')
+          + '-' + crypto.randomBytes(4).toString('hex');
+      if (!DRY_RUN) {
+        try {
+          fs.copyFileSync(CONFIG, backup, fs.constants.COPYFILE_EXCL);
+        } catch (e) {
+          die('the backup name was already taken (' + path.basename(backup) + '), so the tree was NOT '
+            + 'written. A backup that overwrites the previous one destroys the only record of the '
+            + 'earlier tree; refusing is the correct outcome. (' + e.message + ')');
+        }
+      }
       const tmp = CONFIG + '.tmp';
       fs.writeFileSync(tmp, '// auto-managed by roster-sync.mjs — do not hand-edit model lists\n'
         + '// policy source: ' + DECISION.id + ' decision_sha256[0:16]=' + DECISION_SHA.slice(0, 16) + '\n'
@@ -326,7 +352,17 @@ if (_checkRc !== 0) {
   die('the rendered tree did not satisfy the decision, so it was NOT written. The gate said:\n'
       + _checkOut.trim());
 }
-      fs.renameSync(tmp, CONFIG);
+      if (!DRY_RUN) {
+        fs.renameSync(tmp, CONFIG);
+      } else {
+        // A dry run leaves the tree ALONE: no backup, no temp file, no rename. It still
+        // reports what it WOULD have written, and it still runs the same independent gate
+        // against the rendered temp file, so the dry run is not a weaker check - it is the
+        // same check, against a file that never becomes the tree.
+        try { fs.unlinkSync(tmp); } catch (e) {}
+        console.log('roster-sync: DRY RUN - nothing written. The tree was NOT modified, no backup '
+          + 'was taken, and no temp file was left behind.');
+      }
       // THE RECEIPT (2026-10-20 03:0x, Swan): THE TRACE MUST COME FROM THE WRITER, NOT
 // FROM THE SCHEDULER. On 2026-10-19 19:52 a writer run landed that no journal
 // recorded - because the journal records the SCHEDULER's runs and that was a MANUAL
@@ -354,6 +390,7 @@ try {
           // receipt that can be wrong about who ran it. ⇒ A RUN THAT SAYS WHO TRIGGERED IT
           // IS NOT A TIMER RUN. Only an unstamped run with an inherited INVOCATION_ID may
           // call itself a timer, and it says so explicitly.
+          dry_run: DRY_RUN,
           invocation: (process.env.ROSTER_TRIGGER || '').toLowerCase().includes('timer') ? 'timer'
                       : (process.env.ROSTER_TRIGGER ? 'manual'
                       : (process.env.INVOCATION_ID ? 'timer (inherited INVOCATION_ID - the caller did not stamp it)' : 'manual')),
@@ -376,11 +413,19 @@ try {
           // tree_sha_before is the BACKUP FILE - copyFileSync(CONFIG, backup) happens BEFORE
           // the write, so the backup IS the before state. Reading CONFIG after the rename
           // gives before == after, which is a receipt that cannot show a change.
-          tree_sha_before: crypto.createHash('sha256').update(fs.readFileSync(backup)).digest('hex'),
+          // tree_sha_before is the BACKUP FILE - copyFileSync(CONFIG, backup) happens BEFORE
+          // the write, so the backup IS the before state. Reading CONFIG after the rename
+          // gives before == after, which is a receipt that cannot show a change.
+          // (A DRY RUN TAKES NO BACKUP, so there is no backup file to read: the before
+          // state is then the tree itself, and before == after is CORRECT - nothing was
+          // written. Reading a file that does not exist would abort the receipt.)
+          tree_sha_before: crypto.createHash('sha256')
+            .update(fs.readFileSync(DRY_RUN ? CONFIG : backup)).digest('hex'),
           tree_sha_after: crypto.createHash('sha256').update(fs.readFileSync(CONFIG)).digest('hex'),
           gate: 'check-roster-tree-state.py rc=0 against the temp file, before the rename',
         };
-  fs.writeFileSync(RECEIPT_DIR + '/' + String(_rcpt.at).replace(/[:.]/g, '-') + '.json',
+  fs.writeFileSync(RECEIPT_DIR + '/' + String(_rcpt.at).replace(/[:.]/g, '-')
+    + '-' + crypto.randomBytes(3).toString('hex') + '.json',
     JSON.stringify(_rcpt, null, 2) + '\n');
 } catch (e) {
   console.error('roster-sync: WARNING - could not write the receipt: ' + e.message);
