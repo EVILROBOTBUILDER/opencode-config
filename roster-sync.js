@@ -87,6 +87,12 @@ console.log('roster-sync: policy from ' + DECISION.id + ' decision_sha256[0:16]=
       : ' [writer matches the recorded baseline]'));
 // Official Go pricing (input/output per 1M tokens). Source: opencode.ai/v2/docs/console/go
 const PRICING = {
+  // 2026-10-19 23:2x (Swan): minimax-m3.1-flash-free was LIVE and UNPRICED - the fleet's
+  // primary was served with no price, so the $0.60/M cap could not be checked on it.
+  // Price measured 2026-10-19 from the vendor pricing page (the price book's cited truth
+  // source, julien.cloud/opencode-go-models): Input $0, Output $0, Cache Read $0,
+  // Cache Write $0. Status: active, released 2026-10-19. A PRICE LOOKUP, not a policy.
+  'minimax-m3.1-flash-free': { input: 0, output: 0, free: true },
   'beam-free': { input: 0, output: 0, free: true },
   'longcat-2.5-preview-free': { input: 0, output: 0, free: true },
   'step-5-preview': { input: 1.00, output: 2.70 },
