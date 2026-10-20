@@ -42,7 +42,14 @@ const ALLOW = new Set(['deepseek-v4.1-flash']); // Mark 2026-10-19 11:32 — dee
 // It is excluded from the trees because they bind openai-completions, NOT because it
 // is dead. The correct durable fix is to bind it openai-responses where /responses is
 // used (the OpenClaw harness) -- do not delete the model on "dead" grounds.
-const EXCLUDE = new Set(['muse-spark-1.2-contributor', 'muse-spark-1.3-contributor']);
+// 2026-10-19 (Wasp): gpt-5.6-luna and gpt-6-luna are LIVE and were ENABLED in all four
+// trees, but the trees bind openai-completions and these two only speak /responses.
+// Measured: chat/completions -> "Model does not support this protocol." ;
+// /responses -> 200, status=completed. Protocol-mismatch, NOT dead -- same class as
+// muse-spark above. Excluded from the TREES only; they remain usable in the HARNESS,
+// which can bind api: openai-responses per model.
+const EXCLUDE = new Set(['muse-spark-1.2-contributor', 'muse-spark-1.3-contributor',
+                        'gpt-5.6-luna', 'gpt-6-luna']);
 
 // Official Go pricing (input/output per 1M tokens). Source: opencode.ai/v2/docs/console/go
 const PRICING = {
