@@ -107,6 +107,59 @@ if (WRITER_SHA !== BASELINE_SHA) {
       + ' fleet/ops/sync-roster-baseline.sh, git commit - and if a policy element changed,'
       + ' ADR-002 must change with it.');
 }
+// 2026-10-20 02:1x (Swan): THE ACCEPTANCE LEDGER GATE - the decision must BE what was
+// accepted, and the record of that must live OUTSIDE the decision.
+// ADR-002 carries a `receipts` block, and it lives INSIDE the file it certifies: an edit
+// that changes the decision's content and deletes the receipt leaves NO trace. The receipt
+// is self-attesting, and it is the only copy of the truth. BEE's 19:56 "sharpest remaining
+// gap": the detector "protects the status quo of the writer, not the authority of the
+// policy." The writer's own sha is pinned - and is now GATED, above. The DECISION, the root
+// of the whole chain, was not: a hand-edit of its allow/deny sets was caught by NOTHING,
+// because the tree would be re-rendered from the edited decision and would then MATCH the
+// edited decision, so the parity check would call it clean.
+// THE LEDGER: fleet/ops/decision-ledger.json - in a DIFFERENT repo from the decisions
+// (fleet vs bots-fleet), so moving both is a two-repo, two-commit act, visible in two
+// diffs, instead of a one-file edit that nothing looked at.
+// TO AMEND A DECISION: change the decision, then update the ledger's entry with the new
+// raw-bytes sha256 and a receipt saying what changed and on whose authority. Both, in the
+// same change. That IS the point - the change is recorded outside the thing it changed.
+const LEDGER_PATH = process.env.ROSTER_LEDGER
+  || '/home/mark/projects/fleet-control/fleet/ops/decision-ledger.json';
+let LEDGER = null;
+try {
+  LEDGER = JSON.parse(fs.readFileSync(LEDGER_PATH, 'utf8'));
+} catch (e) {
+  die('acceptance ledger missing or malformed (' + e.message + '): ' + LEDGER_PATH
+      + '. A decision cannot be rendered without a record of what was accepted.');
+}
+const _acc = (LEDGER.accepted || []).find((e) => e && e.id === DECISION.id);
+if (!_acc) {
+  die('the decision ' + DECISION.id + ' is not in the acceptance ledger (' + LEDGER_PATH
+      + '). An unrecorded decision is not an authority.');
+}
+if (_acc.sha256 !== DECISION_SHA) {
+  die('the decision ' + DECISION.id + ' has CHANGED since it was accepted: the ledger records '
+      + 'sha256 ' + String(_acc.sha256).slice(0, 16) + '..., the file on disk is '
+      + DECISION_SHA.slice(0, 16) + '... . The change was not recorded outside the file it'
+      + ' changed. Record it: update ' + LEDGER_PATH + ' with the new sha256 and a receipt'
+      + ' saying what changed and on whose authority.');
+}
+for (const _sib of (_acc.siblings || [])) {
+  const _sp = path.join(DECISION_DIR, _sib.file);
+  let _sgot = null;
+  try {
+    _sgot = crypto.createHash('sha256').update(fs.readFileSync(_sp)).digest('hex');
+  } catch (e) {
+    die('the accepted decision ' + DECISION.id + "'s sibling " + _sib.file
+        + ' is missing (' + e.message + ')');
+  }
+  if (_sgot !== _sib.sha256) {
+    die('the accepted decision ' + DECISION.id + "'s SIBLING " + _sib.file
+        + ' has changed since it was accepted: the ledger records sha256 '
+        + String(_sib.sha256).slice(0, 16) + '..., the file on disk is ' + _sgot.slice(0, 16)
+        + '... . The sibling is what a human reads, so a changed sibling is a changed decision.');
+  }
+}
 console.log('roster-sync: policy from ' + DECISION.id + ' decision_sha256[0:16]=' + DECISION_SHA.slice(0, 16)
   + ' writer_sha256[0:16]=' + WRITER_SHA.slice(0, 16)
   + ' baseline_sha256[0:16]=' + BASELINE_SHA.slice(0, 16)
