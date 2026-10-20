@@ -372,89 +372,90 @@ if (_checkRc !== 0) {
 // (The journal is NOT empty - the 00:00 timer run is in it. The 19:52 run is not,
 // because it was not the timer. That is the distinction, and it is the whole reason
 // the receipt has to live in the writer.)
+// The parent's command line is the EVIDENCE of how this run was invoked (see invocation below).
+const _parentCmd = (() => { try { return require('fs').readFileSync('/proc/' + process.ppid + '/cmdline', 'utf8').replace(/\0/g, ' ').trim(); } catch (e) { return 'unknown'; } })();
+// === THE ACTOR DERIVATION (BEE 2026-10-20 03:2x) ==========================================
+// The 2026-10-20T08:27:17Z receipt was WASP's `exec` - a GATEWAY-LAUNCHED run - and it
+// recorded author="mark". "mark" is the OS ACCOUNT: every agent on this host runs as "mark",
+// so that field names the MACHINE while reading like a person's name. It is the same defect
+// Swan fixed for the TRIGGER (an inherited INVOCATION_ID proves nothing), still unfixed for
+// the ACTOR.
+//
+// WHAT THE WRITER CAN DERIVE, AND WHAT IT CANNOT:
+//  - it CANNOT name the agent that called it. The gateway does not stamp a per-caller
+//    identity into the environment it hands to an exec, so the actor is NOT in this
+//    process's world. Naming one would be inventing provenance.
+//  - it CAN derive WHERE the run came from, and it can carry the EVIDENCE.
+//
+// SO: the actor is the caller's to declare (ROSTER_AUTHOR), and when the caller did not
+// declare it the honest answer is UNATTRIBUTED - never the OS account. A receipt that
+// cannot name its actor SAYS SO; a receipt that names the machine DISGUISES the gap.
+// The evidence travels with it: the cgroup unit (which service scope this run is in), the
+// ancestor chain (how it was reached), and the parent command (what launched it).
+// The caller-side stamp is the fleet's contract to add - this is the gap, named.
+const _cgroupUnit = (() => { try {
+    const c = require('fs').readFileSync('/proc/self/cgroup', 'utf8');
+    const m = c.match(/([A-Za-z0-9_.@-]+\.service)/);
+    return m ? m[1] : null;
+  } catch (e) { return null; } })();
+const _ancestorChain = (() => { try {
+    const out = []; let p = process.ppid;
+    for (let i = 0; i < 6 && p > 1; i++) {
+      const c = require('fs').readFileSync('/proc/' + p + '/cmdline', 'utf8').replace(/\0/g, ' ').trim();
+      out.push(p + ': ' + (c || '(kernel thread)'));
+      // /proc/<pid>/stat: 1=pid, 2=comm (MAY CONTAIN SPACES, so slice to the last ')'),
+      // 3=state, 4=ppid. split()[3] read the STATE as the parent, so the chain stopped
+      // after ONE entry - and an instrument that cannot see the whole chain cannot see
+      // what it is looking for.
+      const st = require('fs').readFileSync('/proc/' + p + '/stat', 'utf8');
+      const rest = st.slice(st.lastIndexOf(')') + 2).split(' ');
+      p = Number(rest[1]);
+      if (!Number.isFinite(p) || p <= 1) break;
+    }
+    return out;
+  } catch (e) { return ['unavailable: ' + e.message]; } })();
+const _gatewayUnit = process.env.OPENCLAW_SYSTEMD_UNIT || 'openclaw-gateway-bee.service';
+// A run inside the GATEWAY's own unit was launched THROUGH the gateway - by an agent, or by a
+// human at a terminal. Either way the OS user is NOT the actor.
+// WAS THIS RUN LAUNCHED THROUGH THE GATEWAY? The cgroup unit CANNOT answer it: a
+// gateway-launched run's cgroup is 'user@1000.service' (a slice), not the gateway's own
+// unit name - so a cgroup comparison NEVER MATCHED, and every gateway run was recorded as
+// a plain manual run whose actor was the OS account. (Measured, then fixed, in the same
+// act: the first version of this derivation tested exactly that comparison and always
+// said no.) THE ANCESTOR CHAIN is the evidence: the gateway's own process is in it.
+const _inGatewayChain = _ancestorChain.some(l =>
+    /openclaw\/dist\/index\.js gateway|spawn-broker\/worker\.js|service-child-group-anchor/.test(l));
+const _stampedAuthor = (process.env.ROSTER_AUTHOR || '').trim();
+const _stampedTrigger = (process.env.ROSTER_TRIGGER || '').trim();
+// ONE derivation, so `invocation` and `trigger` can never contradict each other again.
+const _triggerKind = _stampedTrigger
+  ? (_stampedTrigger.toLowerCase().includes('timer') ? 'timer' : 'manual')
+  : (/systemd/.test(_parentCmd) ? 'timer' : 'manual');
+const _triggerDetail = _stampedTrigger
+  ? 'ROSTER_TRIGGER (stamped by the caller)'
+  : (/systemd/.test(_parentCmd)
+    ? 'the parent process IS systemd, so this is a real unit run'
+    : ('the parent is NOT systemd (' + _parentCmd.slice(0, 60) + '), so this is a manual run'
+       + (_inGatewayChain ? ' launched THROUGH the gateway - an inherited INVOCATION_ID names the ENCLOSING SCOPE, not the caller' : '')));
+// The actor: the CALLER declares it, or the receipt says it does not know.
+const _author = _stampedAuthor
+  ? _stampedAuthor
+  : (_inGatewayChain
+    ? 'unattributed'
+    : (/systemd/.test(_parentCmd)
+      ? 'systemd (a unit run: the scheduler is the actor, not a person)'
+      : (process.env.USER || process.env.LOGNAME || 'unknown')));
+const _authorSource = _stampedAuthor
+  ? 'ROSTER_AUTHOR (stamped by the caller)'
+  : (_inGatewayChain
+    ? 'none - the run inherited the gateway\'s environment and stamped nothing. THE CALLER MUST STAMP ROSTER_AUTHOR; until it does, the actor of a gateway-launched run is UNKNOWN, and "unknown" is the correct value while "mark" is a false one.'
+    : (/systemd/.test(_parentCmd)
+      ? 'the parent process IS systemd, so this is a unit run and the unit - not a person - is the actor'
+      : 'environment USER/LOGNAME - a direct shell invocation with no gateway in the ancestor chain, so the OS user IS the actor here'));
+
 const RECEIPT_DIR = process.env.FLEET_WRITER_RECEIPT_DIR || '/home/mark/.config/opencode/receipts';
 try {
   fs.mkdirSync(RECEIPT_DIR, { recursive: true });
-  // The parent's command line is the EVIDENCE of how this run was invoked (see invocation below).
-  const _parentCmd = (() => { try { return require('fs').readFileSync('/proc/' + process.ppid + '/cmdline', 'utf8').replace(/\0/g, ' ').trim(); } catch (e) { return 'unknown'; } })();
-  // === THE ACTOR DERIVATION (BEE 2026-10-20 03:2x) ==========================================
-  // The 2026-10-20T08:27:17Z receipt was WASP's `exec` - a GATEWAY-LAUNCHED run - and it
-  // recorded author="mark". "mark" is the OS ACCOUNT: every agent on this host runs as "mark",
-  // so that field names the MACHINE while reading like a person's name. It is the same defect
-  // Swan fixed for the TRIGGER (an inherited INVOCATION_ID proves nothing), still unfixed for
-  // the ACTOR.
-  //
-  // WHAT THE WRITER CAN DERIVE, AND WHAT IT CANNOT:
-  //  - it CANNOT name the agent that called it. The gateway does not stamp a per-caller
-  //    identity into the environment it hands to an exec, so the actor is NOT in this
-  //    process's world. Naming one would be inventing provenance.
-  //  - it CAN derive WHERE the run came from, and it can carry the EVIDENCE.
-  //
-  // SO: the actor is the caller's to declare (ROSTER_AUTHOR), and when the caller did not
-  // declare it the honest answer is UNATTRIBUTED - never the OS account. A receipt that
-  // cannot name its actor SAYS SO; a receipt that names the machine DISGUISES the gap.
-  // The evidence travels with it: the cgroup unit (which service scope this run is in), the
-  // ancestor chain (how it was reached), and the parent command (what launched it).
-  // The caller-side stamp is the fleet's contract to add - this is the gap, named.
-  const _cgroupUnit = (() => { try {
-      const c = require('fs').readFileSync('/proc/self/cgroup', 'utf8');
-      const m = c.match(/([A-Za-z0-9_.@-]+\.service)/);
-      return m ? m[1] : null;
-    } catch (e) { return null; } })();
-  const _ancestorChain = (() => { try {
-      const out = []; let p = process.ppid;
-      for (let i = 0; i < 6 && p > 1; i++) {
-        const c = require('fs').readFileSync('/proc/' + p + '/cmdline', 'utf8').replace(/\0/g, ' ').trim();
-        out.push(p + ': ' + (c || '(kernel thread)'));
-        // /proc/<pid>/stat: 1=pid, 2=comm (MAY CONTAIN SPACES, so slice to the last ')'),
-        // 3=state, 4=ppid. split()[3] read the STATE as the parent, so the chain stopped
-        // after ONE entry - and an instrument that cannot see the whole chain cannot see
-        // what it is looking for.
-        const st = require('fs').readFileSync('/proc/' + p + '/stat', 'utf8');
-        const rest = st.slice(st.lastIndexOf(')') + 2).split(' ');
-        p = Number(rest[1]);
-        if (!Number.isFinite(p) || p <= 1) break;
-      }
-      return out;
-    } catch (e) { return ['unavailable: ' + e.message]; } })();
-  const _gatewayUnit = process.env.OPENCLAW_SYSTEMD_UNIT || 'openclaw-gateway-bee.service';
-  // A run inside the GATEWAY's own unit was launched THROUGH the gateway - by an agent, or by a
-  // human at a terminal. Either way the OS user is NOT the actor.
-  // WAS THIS RUN LAUNCHED THROUGH THE GATEWAY? The cgroup unit CANNOT answer it: a
-  // gateway-launched run's cgroup is 'user@1000.service' (a slice), not the gateway's own
-  // unit name - so a cgroup comparison NEVER MATCHED, and every gateway run was recorded as
-  // a plain manual run whose actor was the OS account. (Measured, then fixed, in the same
-  // act: the first version of this derivation tested exactly that comparison and always
-  // said no.) THE ANCESTOR CHAIN is the evidence: the gateway's own process is in it.
-  const _inGatewayChain = _ancestorChain.some(l =>
-      /openclaw\/dist\/index\.js gateway|spawn-broker\/worker\.js|service-child-group-anchor/.test(l));
-  const _stampedAuthor = (process.env.ROSTER_AUTHOR || '').trim();
-  const _stampedTrigger = (process.env.ROSTER_TRIGGER || '').trim();
-  // ONE derivation, so `invocation` and `trigger` can never contradict each other again.
-  const _triggerKind = _stampedTrigger
-    ? (_stampedTrigger.toLowerCase().includes('timer') ? 'timer' : 'manual')
-    : (/systemd/.test(_parentCmd) ? 'timer' : 'manual');
-  const _triggerDetail = _stampedTrigger
-    ? 'ROSTER_TRIGGER (stamped by the caller)'
-    : (/systemd/.test(_parentCmd)
-      ? 'the parent process IS systemd, so this is a real unit run'
-      : ('the parent is NOT systemd (' + _parentCmd.slice(0, 60) + '), so this is a manual run'
-         + (_inGatewayChain ? ' launched THROUGH the gateway - an inherited INVOCATION_ID names the ENCLOSING SCOPE, not the caller' : '')));
-  // The actor: the CALLER declares it, or the receipt says it does not know.
-  const _author = _stampedAuthor
-    ? _stampedAuthor
-    : (_inGatewayChain
-      ? 'unattributed'
-      : (/systemd/.test(_parentCmd)
-        ? 'systemd (a unit run: the scheduler is the actor, not a person)'
-        : (process.env.USER || process.env.LOGNAME || 'unknown')));
-  const _authorSource = _stampedAuthor
-    ? 'ROSTER_AUTHOR (stamped by the caller)'
-    : (_inGatewayChain
-      ? 'none - the run inherited the gateway\'s environment and stamped nothing. THE CALLER MUST STAMP ROSTER_AUTHOR; until it does, the actor of a gateway-launched run is UNKNOWN, and "unknown" is the correct value while "mark" is a false one.'
-      : (/systemd/.test(_parentCmd)
-        ? 'the parent process IS systemd, so this is a unit run and the unit - not a person - is the actor'
-        : 'environment USER/LOGNAME - a direct shell invocation with no gateway in the ancestor chain, so the OS user IS the actor here'));
   const _rcpt = {
           at: new Date().toISOString(),
           // THE 4-PART RULE (Hornet, 2026-10-19 23:1x): receipt, attribution, idempotence,
