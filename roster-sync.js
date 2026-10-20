@@ -406,14 +406,28 @@ try {
       for (let i = 0; i < 6 && p > 1; i++) {
         const c = require('fs').readFileSync('/proc/' + p + '/cmdline', 'utf8').replace(/\0/g, ' ').trim();
         out.push(p + ': ' + (c || '(kernel thread)'));
-        p = Number(require('fs').readFileSync('/proc/' + p + '/stat', 'utf8').split()[3]);
+        // /proc/<pid>/stat: 1=pid, 2=comm (MAY CONTAIN SPACES, so slice to the last ')'),
+        // 3=state, 4=ppid. split()[3] read the STATE as the parent, so the chain stopped
+        // after ONE entry - and an instrument that cannot see the whole chain cannot see
+        // what it is looking for.
+        const st = require('fs').readFileSync('/proc/' + p + '/stat', 'utf8');
+        const rest = st.slice(st.lastIndexOf(')') + 2).split(' ');
+        p = Number(rest[1]);
+        if (!Number.isFinite(p) || p <= 1) break;
       }
       return out;
     } catch (e) { return ['unavailable: ' + e.message]; } })();
   const _gatewayUnit = process.env.OPENCLAW_SYSTEMD_UNIT || 'openclaw-gateway-bee.service';
   // A run inside the GATEWAY's own unit was launched THROUGH the gateway - by an agent, or by a
   // human at a terminal. Either way the OS user is NOT the actor.
-  const _inGatewayUnit = !!_cgroupUnit && _cgroupUnit === _gatewayUnit;
+  // WAS THIS RUN LAUNCHED THROUGH THE GATEWAY? The cgroup unit CANNOT answer it: a
+  // gateway-launched run's cgroup is 'user@1000.service' (a slice), not the gateway's own
+  // unit name - so a cgroup comparison NEVER MATCHED, and every gateway run was recorded as
+  // a plain manual run whose actor was the OS account. (Measured, then fixed, in the same
+  // act: the first version of this derivation tested exactly that comparison and always
+  // said no.) THE ANCESTOR CHAIN is the evidence: the gateway's own process is in it.
+  const _inGatewayChain = _ancestorChain.some(l =>
+      /openclaw\/dist\/index\.js gateway|spawn-broker\/worker\.js|service-child-group-anchor/.test(l));
   const _stampedAuthor = (process.env.ROSTER_AUTHOR || '').trim();
   const _stampedTrigger = (process.env.ROSTER_TRIGGER || '').trim();
   // ONE derivation, so `invocation` and `trigger` can never contradict each other again.
@@ -425,18 +439,22 @@ try {
     : (/systemd/.test(_parentCmd)
       ? 'the parent process IS systemd, so this is a real unit run'
       : ('the parent is NOT systemd (' + _parentCmd.slice(0, 60) + '), so this is a manual run'
-         + (_inGatewayUnit ? ' launched THROUGH the gateway - an inherited INVOCATION_ID names the ENCLOSING SCOPE, not the caller' : '')));
+         + (_inGatewayChain ? ' launched THROUGH the gateway - an inherited INVOCATION_ID names the ENCLOSING SCOPE, not the caller' : '')));
   // The actor: the CALLER declares it, or the receipt says it does not know.
   const _author = _stampedAuthor
     ? _stampedAuthor
-    : (_inGatewayUnit
-      ? 'unattributed (gateway-launched; the OS user is NOT the actor)'
-      : (process.env.USER || process.env.LOGNAME || 'unknown'));
+    : (_inGatewayChain
+      ? 'unattributed (launched through the gateway; the OS user is NOT the actor)'
+      : (/systemd/.test(_parentCmd)
+        ? 'systemd (a unit run: the scheduler is the actor, not a person)'
+        : (process.env.USER || process.env.LOGNAME || 'unknown')));
   const _authorSource = _stampedAuthor
     ? 'ROSTER_AUTHOR (stamped by the caller)'
-    : (_inGatewayUnit
+    : (_inGatewayChain
       ? 'none - the run inherited the gateway\'s environment and stamped nothing. THE CALLER MUST STAMP ROSTER_AUTHOR; until it does, the actor of a gateway-launched run is UNKNOWN, and "unknown" is the correct value while "mark" is a false one.'
-      : 'the unit\'s own environment (USER/LOGNAME) - this really is a unit run, and the unit runs as that user');
+      : (/systemd/.test(_parentCmd)
+        ? 'the parent process IS systemd, so this is a unit run and the unit - not a person - is the actor'
+        : 'environment USER/LOGNAME - a direct shell invocation with no gateway in the ancestor chain, so the OS user IS the actor here'));
   const _rcpt = {
           at: new Date().toISOString(),
           // THE 4-PART RULE (Hornet, 2026-10-19 23:1x): receipt, attribution, idempotence,
@@ -472,6 +490,7 @@ try {
           author_source: _authorSource,
           trigger: _stampedTrigger || (_triggerKind === 'timer' ? 'systemd-timer' : 'manual'),
           cgroup_unit: _cgroupUnit,
+          launched_through_gateway: _inGatewayChain,
           ancestor_chain: _ancestorChain,
           host: require('os').hostname(),
           pid: process.pid,
