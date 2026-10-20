@@ -7,7 +7,7 @@ const fs = require('fs');
 const https = require('https');
 const path = require('path');
 
-const CONFIG = '/home/mark/.config/opencode/opencode.jsonc';
+const CONFIG = process.env.ROSTER_CONFIG || '/home/mark/.config/opencode/opencode.jsonc';
 // SINGLE SOURCE OF TRUTH for the Go endpoint. 2026-10-19 (Wasp): the URL was an inline
 // literal in TWO places (the roster fetch and the provider-creation block). A lane change
 // (zen <-> inference) would have needed two edits, and a dropped+recreated account would
@@ -20,37 +20,71 @@ const LABELS = { 'opencode-go': 'default', 'opencode-go-botspace': 'botspace', '
 const ACCOUNTS = Object.keys(LABELS);
 const envName = (acct) => 'OPENCODE_API_KEY_' + (LABELS[acct] === 'default' ? 'DEFAULT' : LABELS[acct].toUpperCase());
 const sessionHeader = (acct) => 'oc-fleet-' + LABELS[acct];
-const BANNED = [/^kimi-/, /^grok-/, /(^|-)deepseek-/]; // fleet hard bans: the whole deepseek family is banned by this pattern.
-// CORRECTED 2026-10-19 (Swan): the trailing comment here used to read "disabled only for deepseek-v4-pro (>$0.60)" -
-// that was FALSE and described a narrower policy than the regex implements; it is the comment that justified a
-// too-wide pattern. Actual behaviour: every deepseek-* is banned, EXCEPT the models in ALLOW (next line),
-// which is checked BEFORE this family in isDisabled(). See ALLOW below for Mark's 2026-10-19 11:32 approval.
-// ALLOW is checked BEFORE the BANNED family. Rule file first, tree second — an explicit carve-out
-// wins over a name pattern. Without this, a single regex can ban a model Mark explicitly approved.
-const ALLOW = new Set(['deepseek-v4.1-flash']); // Mark 2026-10-19 11:32 — deepseek-v4.1-flash approved
-// EXCLUDE: models the opencode TREES cannot serve are never written into the trees.
-// CORRECTION 2026-10-19 18:3x (BEE, own live probe): the previous comment said
-// "dead models ... returns HTTP 400 upstream" -- that reason was FALSE and would
-// propagate a false fact. muse-spark-1.3-contributor is a LIVE model:
-//   /chat/completions -> 400 ModelProtocolUnsupported   (the protocol the trees speak)
-//   /responses        -> 200, error:null                 (resp_6ad6b15410ecff7844d542b4)
-// ADDENDUM 2026-10-19 20:00 (Swan): 1.2 was excluded on the same premise and had NEVER been probed.
-// Now probed directly -- muse-spark-1.2-contributor -> /responses HTTP 200, status incomplete, error null
-// (resp_6ad6bf052d263004593); 1.3 re-probed identically (resp_6ad6bf06a24959718b1). BOTH are live;
-// both are in the 37-model upstream catalog. The exclusion of 1.2 is CORRECT (the trees speak
-// openai-completions) but it had been justified by a premise nobody checked.
-// It is excluded from the trees because they bind openai-completions, NOT because it
-// is dead. The correct durable fix is to bind it openai-responses where /responses is
-// used (the OpenClaw harness) -- do not delete the model on "dead" grounds.
-// 2026-10-19 (Wasp): gpt-5.6-luna and gpt-6-luna are LIVE and were ENABLED in all four
-// trees, but the trees bind openai-completions and these two only speak /responses.
-// Measured: chat/completions -> "Model does not support this protocol." ;
-// /responses -> 200, status=completed. Protocol-mismatch, NOT dead -- same class as
-// muse-spark above. Excluded from the TREES only; they remain usable in the HARNESS,
-// which can bind api: openai-responses per model.
-const EXCLUDE = new Set(['muse-spark-1.2-contributor', 'muse-spark-1.3-contributor',
-                        'gpt-5.6-luna', 'gpt-6-luna']);
-
+// ==========================================================================
+// POLICY IS NO LONGER A LITERAL IN THIS FILE.
+// 2026-10-19 (Hornet, on Mark's word): the writer reads the decision record
+// decisions/ADR-002-roster-model-policy.json and derives every policy element
+// from it. There is NO fallback literal. If the decision is missing, malformed,
+// expired, or disagrees with its markdown sibling, the writer EXITS 1 AND WRITES
+// NOTHING (fail closed). A hardcoded fallback is the failure mode this decision
+// exists to remove - see the 2026-10-19 jev-scorer incident, where a missing
+// evidence file silently fell back to a stale literal and published false
+// confidence badges.
+// PRICING (below) is deliberately NOT policy: it is upstream vendor pricing data
+// and the decision record does not govern it, so it stays a literal.
+// ==========================================================================
+const DECISION_DIR = process.env.ROSTER_DECISION_DIR || '/home/mark/projects/fleet-control/bots-fleet/decisions';
+const DECISION_JSON = process.env.ROSTER_DECISION_JSON || (DECISION_DIR + '/ADR-002-roster-model-policy.json');
+const DECISION_MD = process.env.ROSTER_DECISION_MD || (DECISION_DIR + '/ADR-002-roster-model-policy.md');
+function die(reason) {
+  console.error('roster-sync: FAIL CLOSED - ' + reason + '. No tree written.');
+  process.exit(1);
+}
+function readDecision() {
+  let j, m;
+  try { j = JSON.parse(fs.readFileSync(DECISION_JSON, 'utf8')); }
+  catch (e) { die('decision file missing or malformed (' + e.message + '): ' + DECISION_JSON); }
+  try { m = fs.readFileSync(DECISION_MD, 'utf8'); }
+  catch (e) { die('decision markdown sibling missing (' + e.message + '): ' + DECISION_MD); }
+  if (!j || !j.id) die('decision has no id');
+  if (j.expires) {
+    const exp = Date.parse(j.expires);
+    if (Number.isFinite(exp) && exp < Date.now()) die('decision expired on ' + j.expires);
+  }
+  const mdIds = [...new Set((m.match(/ADR-\d+/g) || []))];
+  if (!mdIds.includes(j.id)) die('md/json disagree on id: json=' + j.id + ' md=' + (mdIds.join(',') || 'none'));
+  for (const other of mdIds) { if (other !== j.id) die('md sibling names a different decision: ' + other); }
+  if (!Array.isArray(j.allow)) die('decision has no allow[] array');
+  if (!Array.isArray(j.deny_family)) die('decision has no deny_family[] array');
+  if (!Array.isArray(j.exclude_protocol)) die('decision has no exclude_protocol[] array');
+  if (!Array.isArray(j.deny_exact)) die('decision has no deny_exact[] array');
+  if (!j.default_for_unlisted_family) die('decision has no default_for_unlisted_family (a fail-closed default is mandatory)');
+  const dfu = j.default_for_unlisted_family;
+  if (dfu.action !== 'deny') die('default_for_unlisted_family.action must be "deny" (fail closed), got ' + JSON.stringify(dfu.action));
+  if (!dfu.scope) die('default_for_unlisted_family.scope is mandatory - an unscoped family default would also match LOCAL models');
+  return j;
+}
+const DECISION = readDecision();
+const DEFAULT_FAMILY = DECISION.default_for_unlisted_family;
+// The default rule is only safe because it is scoped. Refuse to run if the decision's scope
+// does not cover exactly the accounts this writer writes - an unscoped or widened family
+// default would also match LOCAL models (deepseek-ocr-2 is a local llama-swap model that
+// matches by name alone).
+const scopeText = (DEFAULT_FAMILY.scope || []).join(' ');
+for (const acct of ACCOUNTS) { if (!scopeText.includes(acct)) die('default_for_unlisted_family.scope does not cover account ' + acct + ' (got: ' + DEFAULT_FAMILY.scope + ')'); }
+if (DEFAULT_FAMILY.family_prefix === undefined || DEFAULT_FAMILY.family_prefix === null) die('default_for_unlisted_family.family_prefix is mandatory');
+const BANNED = DECISION.deny_family.map((f) => new RegExp(f.pattern));
+const ALLOW = new Set(DECISION.allow.map((a) => a.model));
+const DENY_EXACT = new Set(DECISION.deny_exact.map((d) => d.model));
+const EXCLUDE = new Set(DECISION.exclude_protocol.map((e) => e.model));
+const crypto = require('crypto');
+const DECISION_SHA = crypto.createHash('sha256').update(fs.readFileSync(DECISION_JSON)).digest('hex');
+const WRITER_SHA = crypto.createHash('sha256').update(fs.readFileSync(__filename)).digest('hex');
+console.log('roster-sync: policy from ' + DECISION.id + ' decision_sha256[0:16]=' + DECISION_SHA.slice(0, 16)
+  + ' writer_sha256[0:16]=' + WRITER_SHA.slice(0, 16)
+  + (WRITER_SHA !== ((DECISION.writer_contract || {}).baseline_sha256)
+      ? ' [NOTE: writer differs from the recorded baseline - the drift checker will flag it]'
+      : ' [writer matches the recorded baseline]'));
 // Official Go pricing (input/output per 1M tokens). Source: opencode.ai/v2/docs/console/go
 const PRICING = {
   'beam-free': { input: 0, output: 0, free: true },
@@ -88,7 +122,15 @@ const PRICING = {
 };
 
 function isBanned(id) { return BANNED.some((r) => r.test(id)); }
-function isDisabled(id) { if (ALLOW.has(id)) return false; return isBanned(id); }
+function isDisabled(id) {
+  if (ALLOW.has(id)) return false;   // explicit carve-out wins over a name pattern
+  if (DENY_EXACT.has(id)) return true;
+  if (isBanned(id)) return true;     // unconditional family ban (kimi-, grok-)
+  // default_for_unlisted_family: members of a default-denied family that are not
+  // explicitly allowed are DENIED, not permitted by omission.
+  if (id.startsWith(DEFAULT_FAMILY.family_prefix)) return true;
+  return false;
+}
 
 const key = process.env.OPENCODE_API_KEY_DEFAULT;
 if (!key) { console.error('roster-sync: no OPENCODE_API_KEY_DEFAULT in env'); process.exit(1); }
@@ -149,7 +191,9 @@ https.get(GO_BASE_URL + '/models', { headers: { authorization: 'Bearer ' + key, 
       const backup = CONFIG + '.bak-' + new Date().toISOString().slice(0, 10);
       fs.copyFileSync(CONFIG, backup);
       const tmp = CONFIG + '.tmp';
-      fs.writeFileSync(tmp, '// auto-managed by roster-sync.mjs — do not hand-edit model lists\n' + JSON.stringify(doc, null, 2) + '\n');
+      fs.writeFileSync(tmp, '// auto-managed by roster-sync.mjs — do not hand-edit model lists\n'
+        + '// policy source: ' + DECISION.id + ' decision_sha256[0:16]=' + DECISION_SHA.slice(0, 16) + '\n'
+        + JSON.stringify(doc, null, 2) + '\n');
       fs.renameSync(tmp, CONFIG);
       console.log('roster-sync: roster=' + roster.length + ' accounts=' + ACCOUNTS.length + ' new-models-added=' + changed + ' backup=' + path.basename(backup));
     } catch (e) { console.error('roster-sync failed:', e.message); process.exit(1); }
