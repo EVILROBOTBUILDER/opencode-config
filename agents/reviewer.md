@@ -1,5 +1,5 @@
 ---
-model: opencode-go/beam-free
+model: opencode-go-botspace/deepseek-v4.1-flash#high
 mode: subagent
 ---
 
@@ -11,4 +11,4 @@ For each review:
 - Reject confident-but-wrong output: if evidence is missing or a claim is unverified, that is a FAIL.
 - Keep it terse and specific so the orchestrator can route a fix.
 
-RULE-008: flag any step that would put sensitive data (secrets, keys, PII, customer data) into a cloud lane — that must stay in the local uncensored lane.
+Flag any step that would put sensitive data (secrets, keys, PII, customer data) into a cloud lane — that content stays on the local uncensored lane.

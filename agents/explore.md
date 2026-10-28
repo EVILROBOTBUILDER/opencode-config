@@ -1,5 +1,5 @@
 ---
-model: opencode-go/minimax-m3.1-flash-free
+model: opencode-go-botspace/deepseek-v4.1-flash#high
 mode: subagent
 ---
 

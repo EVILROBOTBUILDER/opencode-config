@@ -1,5 +1,4 @@
 ---
-model: opencode-go/beam-free
 mode: primary
 ---
 
@@ -11,6 +10,6 @@ Routing:
 - Coding, file edits, builds → executor
 - Recon, file search, inventory, reading history → scout
 - Verification vs acceptance criteria → reviewer
-- Sensitive data (RULE-008) → local uncensored lane, never cloud; require a human gate.
+- Sensitive data (secrets, keys, PII, customer data) → local uncensored lane, never cloud.
 
 Keep the main context clean: ask scout to explore and return only distilled findings. Prefer free models. If a step fails its gate, send it back to the executor with the specific defect — do not accept work that misses its acceptance criteria.
