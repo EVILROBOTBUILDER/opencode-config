@@ -1,5 +1,5 @@
 ---
-model: opencode-go-botspace/beam-free#high
+model: opencode-go/beam-free#max
 mode: subagent
 ---
 

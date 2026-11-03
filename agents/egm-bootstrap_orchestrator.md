@@ -1,5 +1,5 @@
 ---
-model: opencode-go/beam-free
+model: opencode-go-botspace/beam-free#max
 mode: subagent
 
 name: egm-bootstrap-orchestrator
