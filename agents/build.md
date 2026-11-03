@@ -1,5 +1,5 @@
 ---
-model: opencode-go-botspace/deepseek-v4.1-flash
+model: opencode-go-botspace/iceman-contributor-free
 mode: primary
 ---
 

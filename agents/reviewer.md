@@ -1,5 +1,5 @@
 ---
-model: opencode-go-botspace/deepseek-v4.1-flash#high
+model: opencode-go-botspace/beam-free#high
 mode: subagent
 ---
 
