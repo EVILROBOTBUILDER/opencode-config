@@ -1,5 +1,5 @@
 ---
-model: opencode-go/iceman-contributor-free
+model: opencode-go-botspace/iceman-contributor-free:low
 mode: primary
 ---
 
