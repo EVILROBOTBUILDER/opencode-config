@@ -1,5 +1,5 @@
 ---
-model: opencode-go/beam-free#max
+model: strata-poly-dam/inkling-2-mini-ud-q4_k_xl
 mode: subagent
 ---
 

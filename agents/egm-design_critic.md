@@ -1,10 +1,12 @@
 ---
-model: opencode-go-botspace/beam-free#max
+model: strata-poly-dam/inkling-2-mini-ud-q4_k_xl
 mode: subagent
 
-name: egm-design
 description: Hostile Design Critic persona focused on system architecture, scalability, infrastructure economics, and unmitigated risks.
-license: Apache-2.0
+permissions:
+  - action: edit
+    resource: "*"
+    effect: deny
 ---
 
 # Core Mandates (Universal Goldfish Context)

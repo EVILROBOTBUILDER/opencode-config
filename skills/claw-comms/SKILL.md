@@ -1,6 +1,6 @@
 ---
 name: claw-comms
-description: "Talk to the fleet claws (main/BEE, swan, wasp, hornet, workerbee, sensitive) on the dam OpenClaw gateway: send a workorder, prove delivery, inspect/clear a stale session model pin. Triggers: talk to claw, message swan, message wasp, message hornet, message workerbee, message bee, openclaw agent, deliver workorder, claw comms, session pin"
+description: "Send work to dam's OpenClaw claws (main/BEE, swan, wasp, hornet, workerbee, sensitive); prove delivery, fix stale model pins. Triggers: talk to claw, message swan, openclaw agent, workorder, session pin"
 ---
 
 # Claw Comms

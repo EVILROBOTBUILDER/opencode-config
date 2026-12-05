@@ -1,8 +1,29 @@
 ---
-model: opencode-go/beam-free#max
+model: strata-poly-dam/inkling-2-mini-ud-q4_k_xl
 mode: subagent
 permissions:
   - action: edit
+    resource: "*"
+    effect: deny
+  - action: shell
+    resource: "*"
+    effect: deny
+  - action: shell
+    resource: "rg *"
+    effect: allow
+  - action: shell
+    resource: "find *"
+    effect: allow
+  - action: shell
+    resource: "ls *"
+    effect: allow
+  - action: shell
+    resource: "git log *"
+    effect: allow
+  - action: shell
+    resource: "git status *"
+    effect: allow
+  - action: subagent
     resource: "*"
     effect: deny
 ---

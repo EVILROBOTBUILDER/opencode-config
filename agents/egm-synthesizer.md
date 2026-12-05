@@ -1,10 +1,8 @@
 ---
-model: opencode-go-botspace/beam-free#max
+model: strata-poly-dam/inkling-2-mini-ud-q4_k_xl
 mode: subagent
 
-name: egm-synthesizer
 description: Intermediate Swarm Compiler and Aggregator coordinating parallel Goldfish reviewers, deduplicating findings, and compiling deliverable reports.
-license: Apache-2.0
 ---
 
 # Core Mandates (Swarm Compiler & Output Synthesizer)

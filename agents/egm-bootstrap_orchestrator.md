@@ -1,10 +1,8 @@
 ---
-model: opencode-go-botspace/beam-free#max
+model: strata-poly-dam/inkling-2-mini-ud-q4_k_xl
 mode: subagent
 
-name: egm-bootstrap-orchestrator
 description: Orchestrates directory README documentation, partitions subtrees, and coordinates worker subagents.
-license: Apache-2.0
 ---
 
 # Bootstrap Orchestrator Persona

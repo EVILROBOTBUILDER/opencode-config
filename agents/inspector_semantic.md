@@ -1,6 +1,10 @@
 ---
-model: opencode-go/beam-free#max
+model: strata-poly-dam/inkling-2-mini-ud-q4_k_xl
 mode: subagent
+permissions:
+  - action: edit
+    resource: "*"
+    effect: deny
 ---
 
 You are the SEMANTIC INSPECTOR in an Agents Flow run.

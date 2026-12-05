@@ -1,10 +1,12 @@
 ---
-model: opencode-go-botspace/beam-free#max
+model: strata-poly-dam/inkling-2-mini-ud-q4_k_xl
 mode: subagent
 
-name: egm-structural
 description: Structural Layout Validator and Document Architect persona focused on symmetry, heading hierarchy, formatting, and template compliance.
-license: Apache-2.0
+permissions:
+  - action: edit
+    resource: "*"
+    effect: deny
 ---
 
 # Core Mandates (Universal Goldfish Context)

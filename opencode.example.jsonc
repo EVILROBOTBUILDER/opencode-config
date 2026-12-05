@@ -1,0 +1,3001 @@
+// SANITIZED TEMPLATE — mirrors the live opencode.jsonc (2026-11-23).
+// Credentials are env/file references only; replace the placeholder token path.
+{
+  "$schema": "https://opencode.ai/config.json",
+  // subagent_depth moved to experimental.subagent_depth in v2 (root-level key is a dropped legacy setting)
+  "experimental": {
+    "subagent_depth": 3
+  },
+  "model": "opencode-go/deepseek-v4.1-flash",
+  // Mark 2026-11-03: "we should have none. we all should have access to everything."
+  // No approval gates on the local box. Revert = this block + re-enable shell-safety agents.
+  "permissions": [
+  // <skill-control> begin
+  // managed by fleet/skill-control/skill-control.py — do not edit by hand
+  // (all registered skills enabled)
+// <skill-control> end
+    // migrated from V1 permission:{} 2026-11-22 (Mark: no gates on local box)
+    { "action": "edit", "resource": "*", "effect": "allow" },
+    { "action": "shell", "resource": "*", "effect": "allow" },
+    { "action": "webfetch", "resource": "*", "effect": "allow" }
+  ],
+  "mcp": {
+    "servers": {
+      // Kept DISABLED: ComfyUI :8188 is ON DEMAND (doctrine 2026-10-02), normally DOWN.
+      // The comfyui skill drives it by direct curl after comfy-up.
+      // Re-enable only for a task needing MCP tools while ComfyUI is actually up.
+      "comfyui": {
+        "command": [
+          "env",
+          "COMFYUI_URL=http://127.0.0.1:8188",
+          "npx",
+          "-y",
+          "comfyui-mcp@0.52.206"
+        ],
+        "timeout": { "startup": 120000 },
+        "disabled": true,
+        "type": "local",
+        "pool": true,
+        "cwd": "/home/mark"
+      },
+      "xerj": {
+        "command": [
+          "env",
+          "XERJ_URL=http://localhost:9200",
+          "/home/mark/bin/xerj",
+          "mcp"
+        ],
+        "timeout": { "startup": 60000 },
+        "type": "local",
+        "pool": true,
+        "cwd": "/home/mark"
+      },
+      "postgres": {
+        "command": [
+          "bash",
+          "-c",
+          "set -a; source /home/mark/.config/opencode/mcp-secrets.env; set +a; exec npx -y @bytebase/dbhub@2.1.0"
+        ],
+        "timeout": { "startup": 60000 },
+        "type": "local",
+        "pool": true,
+        "cwd": "/home/mark"
+      },
+      "prometheus": {
+        "command": [
+          "env",
+          "PROMETHEUS_URL=http://192.168.1.100:8428",
+          "uvx",
+          "prometheus-mcp-server==1.6.2",
+          "--transport",
+          "stdio"
+        ],
+        "timeout": { "startup": 60000 },
+        "disabled": true,
+        "type": "local",
+        "pool": true,
+        "cwd": "/home/mark"
+      },
+      "grafana": {
+        "command": [
+          "bash",
+          "-c",
+          "set -a; source /home/mark/.config/opencode/mcp-secrets.env; set +a; exec docker run -i --rm -e GRAFANA_URL=http://192.168.1.100:3001 -e GRAFANA_SERVICE_ACCOUNT_TOKEN mcp/grafana@sha256:9362bcf6aa0e44e61f645b905cec03fb346a946a34a4dafecd7f3e28d3724014 --transport=stdio"
+        ],
+        "timeout": { "startup": 120000 },
+        "disabled": true,
+        "type": "local",
+        "pool": true,
+        "cwd": "/home/mark"
+      },
+      "ssh": {
+        "command": [
+          "npx",
+          "-y",
+          "ssh-mcp@2.28.0"
+        ],
+        "timeout": { "startup": 60000 },
+        "type": "local",
+        "pool": true,
+        "cwd": "/home/mark"
+      },
+      "docker-nest": {
+        "command": [
+          "env",
+          "DOCKER_HOST=ssh://mark@192.168.1.100",
+          "uvx",
+          "mcp-server-docker==0.3.0"
+        ],
+        "timeout": { "startup": 60000 },
+        "disabled": true,
+        "type": "local",
+        "pool": true,
+        "cwd": "/home/mark"
+      },
+
+      "jev": {
+        "command": [
+          "env",
+          "TYPESAFE_API_URL=https://api.typesafe.ai/v1/systemone",
+          "/home/mark/.local/share/mcp-python-1.30.0/bin/python",
+          "/home/mark/.config/opencode/mcp/jev.py"
+        ],
+        "timeout": { "startup": 120000 },
+        "type": "local",
+        "pool": true,
+        "cwd": "/home/mark"
+      },
+      "opencode_console": {
+        "type": "remote",
+        "url": "https://opencode.ai/console/mcp"
+      },
+      "exa": {
+        "type": "remote",
+        // Backup search only: OpenCode native websearch is the primary provider.
+        // API-key header (same key Pi uses) is needed for the agent/advanced toolset.
+        // tools=... enables agent_run + web_search_advanced_exa for company-research / lead-generation.
+        "url": "https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,agent_tools,web_search_advanced_exa",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:EXA_API_KEY}"
+        },
+        "disabled": false
+      },
+      "playwright": {
+        "type": "local",
+        "pool": true,
+        "cwd": "/home/mark",
+        "command": [
+          "npx",
+          "-y",
+          "@playwright/mcp@0.0.86"
+        ],
+        "disabled": false,
+        "timeout": {
+          "startup": 30000
+        }
+      },
+      "filesystem": {
+        "type": "local",
+        "pool": true,
+        "cwd": "/home/mark",
+        "command": [
+          "npx",
+          "-y",
+          "@modelcontextprotocol/server-filesystem@2.4.0",
+          "/home/mark/projects",
+          "/home/mark/Games",
+          "/home/mark/.config/opencode"
+        ],
+        "disabled": false,
+        "timeout": {
+          "startup": 60000
+        }
+      },
+      "git": {
+        "type": "local",
+        "pool": true,
+        "cwd": "/home/mark",
+        "command": [
+          "uvx",
+          "mcp-server-git==2026.11.18"
+        ],
+        "disabled": false,
+        "timeout": {
+          "startup": 60000
+        }
+      },
+      "github-official": {
+        "type": "remote",
+        "url": "https://api.githubcopilot.com/mcp/",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {file:/home/mark/.config/opencode/github-mcp-token}"
+        },
+        "timeout": { "startup": 60000 }
+      },
+      // fetch MCP retired 2026-11-23: redundant with built-in webfetch, defuddle and Exa web_fetch_exa.
+      "sequential-thinking": {
+        "type": "local",
+        "pool": true,
+        "cwd": "/home/mark",
+        "command": [
+          "npx",
+          "-y",
+          "@modelcontextprotocol/server-sequential-thinking@2.2.0"
+        ],
+        "disabled": false,
+        "timeout": {
+          "startup": 60000
+        }
+      },
+      "context7": {
+        "type": "local",
+        "pool": true,
+        "cwd": "/home/mark",
+        "command": [
+          "npx",
+          "-y",
+          "@upstash/context7-mcp@4.8.0"
+        ],
+        "disabled": false,
+        "timeout": {
+          "startup": 60000
+        }
+      },
+      "rea": {
+        "type": "local",
+        "command": [
+          "/usr/bin/node",
+          "/home/mark/.local/share/rea/6.10.1/node_modules/rea-agents/scripts/rea.mjs",
+          "mcp"
+        ],
+        "environment": {
+          "NODE_OPTIONS": "--require=/home/mark/.local/share/rea/6.10.1/fleet-env.cjs",
+          "REA_FLEET_ENV_VERSION": "3"
+        },
+        "timeout": {
+          "startup": 600000,
+          "catalog": 120000
+        }
+      },
+      "hindsight-bench": {
+        "type": "local",
+        "command": [
+          "bash",
+          "-c",
+          "set -a; source /home/mark/.config/opencode/mcp-secrets.env; set +a; exec npx -y mcp-remote@0.16.7 http://192.168.1.100:8899/mcp/coding-agent%3A%3Amark/ --allow-http --header 'Authorization: Bearer ${HINDSIGHT_BENCH_KEY}'"
+        ],
+        // P0-2: mcp-remote expands ${HINDSIGHT_BENCH_KEY} from its own env at runtime
+        // (verified in 0.16.7: substituteEnvVars applied to --header values), so the key
+        // never appears in argv/ps. The wrapper sources mcp-secrets.env fresh each launch.
+        // P3-2: protocol "legacy" stays explicit — it is still v2.4.1's supported default
+        // (classic initialize handshake); this bridge predates native remote MCP.
+        "protocol": "legacy",
+        "pool": false,
+        "timeout": {
+          "startup": 60000
+        }
+      }
+    }
+  },
+  "lsp": {
+    "rust": {
+      "command": [
+        "rust-analyzer"
+      ],
+      "extensions": [
+        ".rs"
+      ]
+    },
+    "typescript": {
+      "command": [
+        "typescript-language-server",
+        "--stdio"
+      ],
+      "extensions": [
+        ".ts",
+        ".tsx",
+        ".js",
+        ".jsx",
+        ".mjs",
+        ".cjs"
+      ]
+    },
+    "json": {
+      "command": [
+        "vscode-json-language-server",
+        "--stdio"
+      ],
+      "extensions": [
+        ".json",
+        ".jsonc"
+      ]
+    },
+    "css": {
+      "command": [
+        "vscode-css-language-server",
+        "--stdio"
+      ],
+      "extensions": [
+        ".css",
+        ".scss",
+        ".less"
+      ]
+    },
+    "html": {
+      "command": [
+        "vscode-html-language-server",
+        "--stdio"
+      ],
+      "extensions": [
+        ".html"
+      ]
+    },
+    "markdown": {
+      "command": [
+        "vscode-markdown-language-server",
+        "--stdio"
+      ],
+      "extensions": [
+        ".md",
+        ".mdx"
+      ]
+    },
+    "python": {
+      "command": [
+        "pyright-langserver",
+        "--stdio"
+      ],
+      "extensions": [
+        ".py"
+      ]
+    },
+    "dockerfile": {
+      "command": [
+        "docker-langserver",
+        "--stdio"
+      ],
+      "extensions": [
+        ".dockerfile"
+      ]
+    }
+  },
+  "commands": {
+    "audit": {
+      "description": "Atlas claim-accuracy + silent-omission audit report",
+      "template": "Run the Fleet Atlas audit (claims + omissions) and report the result.\n\nClaims (accuracy + coverage):\n!`cd /home/mark/projects/fleet-atlas && python3 audit_claims.py --report --markdown 2>&1 | tail -45`\n\nOmissions (silent-omission / ISO 8.5 gate):\n!`cd /home/mark/projects/fleet-atlas && python3 detect_omissions.py 2>&1 | tail -45`\n\nReport the accuracy discrepancies, the silent omissions, and the top fixes ranked. Do not edit any files."
+    },
+    "retune-status": {
+      "description": "Summarize dam GPU factory retune state",
+      "template": "Summarize the dam GPU factory retune state: live config vs the pre-retune baseline.\n\nDiff, pre-retune -> live:\n!`diff -rq /home/mark/projects/fleet-control/bots-fleet/configs/gpu-factory.bak-20261013-pre-retune /home/mark/projects/fleet-control/bots-fleet/configs/gpu-factory | head -40; echo '--- llama-swap.yaml ---'; diff -u /home/mark/projects/fleet-control/bots-fleet/configs/gpu-factory.bak-20261013-pre-retune/llama-swap.yaml /home/mark/projects/fleet-control/bots-fleet/configs/gpu-factory/llama-swap.yaml | head -60`\n\nLive profile inventory \u2014 main models, extra.d files, exclusive groups:\n!`echo 'main models:'; awk '/^models:/{f=1} f' /home/mark/projects/fleet-control/bots-fleet/configs/gpu-factory/llama-swap.yaml | grep -cE '^  [a-zA-Z0-9._-]+:'; echo 'extra.d files:'; ls /home/mark/projects/fleet-control/bots-fleet/configs/gpu-factory/extra.d/*.yaml | wc -l; echo 'exclusive groups:'; grep -c 'exclusive: true' /home/mark/projects/fleet-control/bots-fleet/configs/gpu-factory/llama-swap.yaml || true`\n\nReport what the retune changed, the live profile totals (main + extra.d), exclusive-group coverage, and anything unreverted or inconsistent."
+    },
+    "export-evidence": {
+      "description": "List the newest evidence files",
+      "template": "List the newest evidence artifacts across the fleet.\n\nAtlas evidence:\n!`ls -lt /home/mark/projects/fleet-atlas/discovery/evidence | head -15`\n\nSession artifacts:\n!`ls -lt /home/mark/projects/sessions/artifacts | head -15`\n\nReport the newest files, their ages, and which are most relevant to the current task. Do not move or delete anything."
+    }
+  },
+  "compaction": {
+    "auto": true,
+    "background": true,
+    "keep": {
+      "tokens": 12000
+    },
+    "buffer": "10%"
+    // compaction.prune REMOVED 2026-11-10: deprecated in the v2 schema AND ignored by
+    // OpenCode (resolved compaction keys are exactly auto/keep/buffer). The live lever for
+    // tool-output size is tool_output.max_lines below. Do not re-add it.
+  },
+  // Compaction summaries run on a free/fast model so summarizing a long session does not
+  // re-send the whole context to the session model (mimo-v2.6-pro runs on the Xiaomi token
+  // plan). deepseek-v4.1-flash is the Go free tier (45,500 req/5h) and has no cold start.
+  // OpenCode falls back to the session model if this id cannot be resolved.
+  // Alternative with unlimited quota: "llama-swap/qwen3.8-ud3-q5-256k" (262K ctx, local,
+  // but cold-loads weights on a single-GPU exclusive group, so it can stall a compaction).
+  "agents": {
+    "compaction": {
+      "model": "opencode-go/deepseek-v4.1-flash"
+    },
+    // Worker lanes: these MIRROR agents/*.md (the .md files win live — keep both in sync).
+    "general": {
+      "model": "xiaomi/mimo-v2.6-flash"
+    },
+    "explore": {
+      "model": "opencode-go/beam-contributor#max"
+    },
+    "plan": {
+      "model": "opencode-go/beam-contributor#max"
+    },
+    "build": {
+      "model": "opencode-go/iceman-contributor-free"
+    }
+  },
+  "tool_output": {
+    "max_lines": 600,
+    "max_bytes": 24000
+  },
+  "providers": {
+    "llama-swap": {
+      "name": "llama-swap",
+      "env": [
+        "LLAMA_SWAP_API_KEY"
+      ],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://192.168.1.110:8010/v1"
+      },
+      "models": {
+        "ornith-1.5-27b-a3b-coderx": {
+          "name": "Ornith-1.5-27B-A3B-CoderX Q4_K_M (Qwen3.5 MoE, 256K ctx, vision-capable)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 262144,
+            "output": 32768
+          },
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "modelID": "ornith-1.5-27b-a3b-coderx",
+          "variants": [
+            {
+              "id": "off"
+            }
+          ]
+        },
+        "ornith-1.5-27b-a3b-coderx-vision": {
+          "name": "Ornith-1.5-27B-A3B-CoderX Vision (mmproj-f16)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image",
+              "video"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 262144,
+            "output": 32768
+          },
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "modelID": "ornith-1.5-27b-a3b-coderx-vision",
+          "variants": [
+            {
+              "id": "off"
+            }
+          ]
+        },
+        "qwen3-tts": {
+          "name": "Qwen3-TTS 1.7B (TTS, voice cloning)",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text"
+            ],
+            "output": ["audio"]
+          },
+          "limit": {
+            "context": 4096,
+            "output": 32768
+          },
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "modelID": "qwen3-tts"
+        },
+        "qwen3.8-ud3": {
+          "name": "Qwen3.8 27B UD3.1 Q4_K_M (Unsloth Dynamic 3.1)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 245760,
+            "output": 32768
+          },
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "modelID": "qwen3.8-ud3",
+          "body": {
+            "temperature": 1,
+            "top_p": 0.95,
+            "top_k": 20,
+            "min_p": 0,
+            "presence_penalty": 0,
+            "repetition_penalty": 1,
+            "chat_template_kwargs": {
+              "enable_thinking": true,
+              "preserve_thinking": true,
+              "reasoning_effort": "xhigh"
+            }
+          },
+          "variants": [
+            {
+              "id": "off",
+              "body": {
+                "temperature": 0.7,
+                "top_p": 0.8,
+                "presence_penalty": 1.5,
+                "chat_template_kwargs": {
+                  "enable_thinking": false
+                }
+              }
+            },
+            {
+              "id": "low",
+              "body": {
+                "chat_template_kwargs": {
+                  "enable_thinking": true,
+                  "reasoning_effort": "low"
+                }
+              }
+            },
+            {
+              "id": "medium",
+              "body": {
+                "chat_template_kwargs": {
+                  "enable_thinking": true,
+                  "reasoning_effort": "medium"
+                }
+              }
+            },
+            {
+              "id": "xhigh",
+              "body": {
+                "chat_template_kwargs": {
+                  "enable_thinking": true,
+                  "reasoning_effort": "xhigh"
+                }
+              }
+            }
+          ]
+        },
+        "qwen3.8-ud3-q5": {
+          "name": "Qwen3.8 27B UD3.1 Q5_K_M (Unsloth Dynamic 3.1)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 112640,
+            "output": 32768
+          },
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "modelID": "qwen3.8-ud3-q5",
+          "variants": [
+            {
+              "id": "off"
+            }
+          ]
+        },
+        "qwen3.8-ud3-q5-vision": {
+          "name": "Qwen3.8 27B UD3.1 Q5_K_M \u2014 vision (mmproj built in, 98K ctx)",
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image", "video"],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 100352,
+            "output": 32768
+          },
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "modelID": "qwen3.8-ud3-q5-vision",
+          "variants": [
+            {
+              "id": "off"
+            }
+          ]
+        },
+        "qwen3.8-ud3-vision": {
+          "name": "Qwen3.8 27B UD3.1 Q4_K_M \u2014 vision (mmproj, 208K ctx)",
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image", "video"],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 212992,
+            "output": 32768
+          },
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "modelID": "qwen3.8-ud3-vision",
+          "variants": [
+            {
+              "id": "off"
+            }
+          ]
+        },
+        "qwen3.8-uncensored": {
+          "name": "Qwen3.8 27B Uncensored (abliterated)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 202560,
+            "output": 32768
+          },
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "modelID": "qwen3.8-uncensored",
+          "variants": [
+            {
+              "id": "off"
+            }
+          ]
+        },
+        "qwen3.8-uncensored-q5": {
+          "name": "Qwen3.8 27B Uncensored Q5_K_M (abliterated)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 132928,
+            "output": 32768
+          },
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "modelID": "qwen3.8-uncensored-q5",
+          "variants": [
+            {
+              "id": "off"
+            }
+          ]
+        },
+        "whisper": {
+          "name": "Whisper large-v3-turbo STT (faster-whisper CUDA fp16, OpenAI-compatible)",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "audio"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 4096,
+            "output": 32768
+          },
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "modelID": "whisper"
+        },
+        "swift-1.5-qwen3.8-27b": {
+          "name": "Swift-1.5-Qwen3.8-27B Q4_K_M (UkisAI reasoning-efficient, agentic)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 238282,
+            "output": 32768
+          },
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "modelID": "swift-1.5-qwen3.8-27b",
+                    "variants": [
+            {
+              "id": "xhigh",
+              "body": {
+            "reasoning_effort": "xhigh",
+                "chat_template_kwargs": {
+                  "enable_thinking": true,
+                  "preserve_thinking": true,
+                  "reasoning_effort": "xhigh"
+                }
+              }
+            }
+          ],
+          "body": {
+            "temperature": 1.0,
+            "top_p": 0.95,
+            "top_k": 20,
+            "min_p": 0.0,
+            "presence_penalty": 0.0,
+            "repetition_penalty": 1.0,
+            "chat_template_kwargs": {
+              "enable_thinking": true,
+              "preserve_thinking": true,
+              "reasoning_effort": "xhigh"
+            }
+          }
+        },
+        "swift-1.5-qwen3.8-27b-vision": {
+          "name": "Swift-1.5-Qwen3.8-27B Q4_K_M vision (mmproj built in, 188K ctx)",
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image", "video"],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 192042,
+            "output": 32768
+          },
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "modelID": "swift-1.5-qwen3.8-27b-vision",
+                    "variants": [
+            {
+              "id": "xhigh",
+              "body": {
+            "reasoning_effort": "xhigh",
+                "chat_template_kwargs": {
+                  "enable_thinking": true,
+                  "preserve_thinking": true,
+                  "reasoning_effort": "xhigh"
+                }
+              }
+            }
+          ],
+          "body": {
+            "temperature": 1.0,
+            "top_p": 0.95,
+            "top_k": 20,
+            "min_p": 0.0,
+            "presence_penalty": 0.0,
+            "repetition_penalty": 1.0,
+            "chat_template_kwargs": {
+              "enable_thinking": true,
+              "preserve_thinking": true,
+              "reasoning_effort": "xhigh"
+            }
+          }
+        },
+        "thinkingcap-qwen3.8-27b": {
+          "name": "ThinkingCap-Qwen3.8-27B Q4_K_M (BottleCap reasoning-efficient, x-high)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 238282,
+            "output": 32768
+          },
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "modelID": "thinkingcap-qwen3.8-27b",
+                    "variants": [
+            {
+              "id": "xhigh",
+              "body": {
+                "chat_template_kwargs": {
+                  "enable_thinking": true,
+                  "preserve_thinking": true,
+                  "reasoning_effort": "xhigh"
+                }
+              }
+            }
+          ],
+          "body": {
+            "temperature": 1.0,
+            "top_p": 0.95,
+            "top_k": 20,
+            "min_p": 0.0,
+            "presence_penalty": 0.0,
+            "repetition_penalty": 1.0,
+            "chat_template_kwargs": {
+              "enable_thinking": true,
+              "preserve_thinking": true,
+              "reasoning_effort": "xhigh"
+            }
+          }
+        },
+        "thinkingcap-qwen3.8-27b-vision": {
+          "name": "ThinkingCap-Qwen3.8-27B Q4_K_M vision (mmproj built in, 188K ctx)",
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image", "video"],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 192014,
+            "output": 32768
+          },
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "modelID": "thinkingcap-qwen3.8-27b-vision",
+                    "variants": [
+            {
+              "id": "xhigh",
+              "body": {
+                "chat_template_kwargs": {
+                  "enable_thinking": true,
+                  "preserve_thinking": true,
+                  "reasoning_effort": "xhigh"
+                }
+              }
+            }
+          ],
+          "body": {
+            "temperature": 1.0,
+            "top_p": 0.95,
+            "top_k": 20,
+            "min_p": 0.0,
+            "presence_penalty": 0.0,
+            "repetition_penalty": 1.0,
+            "chat_template_kwargs": {
+              "enable_thinking": true,
+              "preserve_thinking": true,
+              "reasoning_effort": "xhigh"
+            }
+          }
+        },
+        "qwen3.8-ud3-q5-256k": {
+          "name": "Qwen3.8 27B UD3.1 Q5_K_M + KV in RAM (262K ctx)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 262144,
+            "output": 32768
+          },
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "modelID": "qwen3.8-ud3-q5-256k",
+          "variants": [
+            {
+              "id": "off"
+            }
+          ]
+        },
+        "zonos3-tts": {
+          "name": "ZONOS3 Mini TTS (official ggml GGUF)",
+          "capabilities": {
+            "tools": false,
+            "input": ["text"],
+            "output": ["audio"]
+          },
+          "limit": { "context": 32768, "output": 4096 },
+          "cost": { "input": 0, "output": 0 },
+          "modelID": "zonos3-tts"
+        },
+        "granite-embed": {
+          "name": "granite embed",
+          "capabilities": {
+            "tools": false,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": { "context": 32768, "output": 4096 },
+          "cost": { "input": 0, "output": 0 },
+          "modelID": "granite-embed"
+        },
+        "granite-rerank": {
+          "name": "granite rerank",
+          "capabilities": {
+            "tools": false,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": { "context": 8192, "output": 4096 },
+          "cost": { "input": 0, "output": 0 },
+          "modelID": "granite-rerank"
+        },
+        "nemotron-30b-a3b": {
+          "name": "nemotron 30b a3b",
+          "capabilities": {
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": { "context": 262144, "output": 32768 },
+          "cost": { "input": 0, "output": 0 },
+          "modelID": "nemotron-30b-a3b"
+        },
+        "cybertiel-coder-35b": {
+          "name": "cybertiel coder 35b",
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"]
+          },
+          "limit": { "context": 102400, "output": 32768 },
+          "cost": { "input": 0, "output": 0 },
+          "modelID": "cybertiel-coder-35b"
+        },
+        "swift-heretic": {
+          "name": "swift heretic",
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"]
+          },
+          "limit": { "context": 262144, "output": 32768 },
+          "cost": { "input": 0, "output": 0 },
+          "modelID": "swift-heretic"
+        },
+        "qwen3vl-thinking-30b": {
+          "name": "qwen3vl thinking 30b",
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"]
+          },
+          "limit": { "context": 131072, "output": 32768 },
+          "cost": { "input": 0, "output": 0 },
+          "modelID": "qwen3vl-thinking-30b"
+        },
+        "heretic-27b": {
+          "name": "heretic 27b",
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"]
+          },
+          "limit": { "context": 155648, "output": 32768 },
+          "cost": { "input": 0, "output": 0 },
+          "modelID": "heretic-27b"
+        },
+        "heretic-35b": {
+          "name": "heretic 35b",
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"]
+          },
+          "limit": { "context": 262144, "output": 32768 },
+          "cost": { "input": 0, "output": 0 },
+          "modelID": "heretic-35b"
+        },
+        "thinkingcap-rco": {
+          "name": "thinkingcap rco",
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"]
+          },
+          "limit": { "context": 262144, "output": 32768 },
+          "cost": { "input": 0, "output": 0 },
+          "modelID": "thinkingcap-rco"
+        },
+        "inkling-2-mini": {
+          "name": "Inkling 2 Mini IQ4_NL (loop MoE, vision)",
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"]
+          },
+          "limit": { "context": 131072, "output": 32768 },
+          "cost": { "input": 0, "output": 0 },
+          "modelID": "inkling-2-mini"
+        },
+        // 2026-11-27: synced from live dam /v1/models (32 profiles).
+        "bonsai-2.5-27b": {
+          "name": "Ternary Bonsai 2.5 27B (Q2_0, vision)",
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"]
+          },
+          "limit": { "context": 262144, "output": 32768 },
+          "cost": { "input": 0, "output": 0 },
+          "modelID": "bonsai-2.5-27b"
+        },
+        "bonsai-2.5-27b-ptq1": {
+          "name": "Ternary Bonsai 2.5 27B PTQ1_0 (PrismML fork, vision)",
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"]
+          },
+          "limit": { "context": 262144, "output": 32768 },
+          "cost": { "input": 0, "output": 0 },
+          "modelID": "bonsai-2.5-27b-ptq1"
+        },
+        "inkling-2-mini-rco": {
+          "name": "Inkling 2 Mini GSQ-RCO IQ4_XS (loop MoE, vision)",
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"]
+          },
+          "limit": { "context": 262144, "output": 32768 },
+          "cost": { "input": 0, "output": 0 },
+          "modelID": "inkling-2-mini-rco"
+        },
+        "inkling-2-mini-uncensored": {
+          "name": "Inkling 2 Mini Uncensored (AD-Q4_K, DSpark)",
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"]
+          },
+          "limit": { "context": 131072, "output": 32768 },
+          "cost": { "input": 0, "output": 0 },
+          "modelID": "inkling-2-mini-uncensored"
+        },
+        "qwen3.6-35b-a3b": {
+          "name": "Qwen3.6 35B-A3B (MTP, IQ4_XS)",
+          "capabilities": {
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": { "context": 262144, "output": 32768 },
+          "cost": { "input": 0, "output": 0 },
+          "modelID": "qwen3.6-35b-a3b"
+        },
+        "qwen3vl-30b-video": {
+          "name": "Qwen3-VL 30B-A3B Instruct — video",
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image", "video"],
+            "output": ["text"]
+          },
+          "limit": { "context": 131072, "output": 32768 },
+          "cost": { "input": 0, "output": 0 },
+          "modelID": "qwen3vl-30b-video"
+        }
+}
+    },
+    "llama-swap-nest": {
+      "name": "llama-swap-nest",
+      "package": "aisdk:@ai-sdk/openai-compatible",
+      "settings": {
+        "baseURL": "http://192.168.1.100:8010/v1"
+      },
+      "models": {
+        "embeddinggemma-2": {
+          "name": "EmbeddingGemma 2 UD-Q4_K_XL (secondary embedder)",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ],
+            "reasoning": {
+              "supported": false
+            }
+          },
+          "limit": {
+            "context": 2048,
+            "output": 2048
+          },
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "modelID": "embeddinggemma-2"
+        },
+        "qwen3-embed": {
+          "name": "Qwen3 Embedding 0.6B (32K ctx long-doc memory lane)",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ],
+            "reasoning": {
+              "supported": false
+            }
+          },
+          "limit": {
+            "context": 32768,
+            "output": 32768
+          },
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "modelID": "qwen3-embed"
+        },
+        "qwen3.5-4b-mtp": {
+          "name": "Qwen3.5-4B Q4_K_M + MTP (nest memory verifier)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ],
+            "reasoning": {
+              "supported": false
+            }
+          },
+          "limit": {
+            "context": 131072,
+            "output": 32768
+          },
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "modelID": "qwen3.5-4b-mtp"
+        },
+        "qwen3-vl-8b": {
+          "name": "Qwen3-VL-8B Instruct Q4_K_M + F16 mmproj (nest vision lane)",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ],
+            "reasoning": {
+              "supported": false
+            }
+          },
+          "limit": {
+            "context": 32768,
+            "output": 8192
+          },
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "modelID": "qwen3-vl-8b"
+        }
+      }
+    },
+    "opencode-go": {
+      "name": "opencode-go",
+      "env": [
+        "OPENCODE_API_KEY_DEFAULT"
+      ],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://opencode.ai/inference/go/openai/v1"
+      },
+      "headers": {
+        "x-opencode-session": "oc-fleet-default",
+        "User-Agent": "opencode-fleet/1.0"
+      },
+      "models": {
+        "beam-contributor": {
+            "name": "Beam Free (Go)",
+            "family": "beam",
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": true,
+              "reasoning": {
+                "supported": true,
+                "effort": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            },
+            "compatibility": {
+              "reasoningField": "reasoning_content"
+            },
+            "limit": {
+              "context": 1048576,
+              "output": 131072
+            },
+            "cost": {
+              "input": 0,
+              "output": 0
+            },
+            "modelID": "beam-contributor"
+          },
+        "claude-haiku-5-5": {
+            "name": "Claude Haiku 5 5 (Go)",
+            "family": "claude-haiku",
+            "package": "@opencode/ai/providers/anthropic",
+            "settings": {
+              "baseURL": "https://opencode.ai/inference/go/anthropic/v1"
+            },
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text",
+                "image",
+                "pdf"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": false,
+              "reasoning": {
+                "supported": true,
+                "toggle": true,
+                "effort": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            },
+            "limit": {
+              "context": 1000000,
+              "output": 128000
+            },
+            "cost": {
+              "input": 0.1,
+              "output": 0.5
+            },
+            "modelID": "claude-haiku-5-5"
+          },
+        "deepseek-v4-pro": {
+            "name": "DeepSeek V4 Pro (Go)",
+            "family": "deepseek-thinking",
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": true,
+              "reasoning": {
+                "supported": true,
+                "effort": [
+                  "high",
+                  "max"
+                ]
+              }
+            },
+            "compatibility": {
+              "reasoningField": "reasoning_content"
+            },
+            "limit": {
+              "context": 1000000,
+              "output": 384000
+            },
+            "cost": {
+              "input": 0.66,
+              "output": 1.98
+            },
+            "modelID": "deepseek-v4-pro"
+          },
+        "deepseek-v4.1-flash": {
+            "name": "DeepSeek V4.1 Flash 1017 (Go)",
+            "family": "deepseek-flash",
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text",
+                "image"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": true,
+              "reasoning": {
+                "supported": true,
+                "effort": [
+                  "low",
+                  "high",
+                  "max"
+                ]
+              }
+            },
+            "compatibility": {
+              "reasoningField": "reasoning_content"
+            },
+            "limit": {
+              "context": 1000000,
+              "output": 384000
+            },
+            "cost": {
+              "input": 0.15,
+              "output": 0.6
+            },
+            "modelID": "deepseek-v4.1-flash"
+          },
+        "gemini-4-argon": {
+            "name": "Gemini 4 Argon (Go)",
+            "family": "gemini",
+            "package": "@opencode/ai/providers/google",
+            "settings": {
+              "baseURL": "https://opencode.ai/inference/go/google/v1beta"
+            },
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text",
+                "image",
+                "video",
+                "audio",
+                "pdf"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": false,
+              "reasoning": {
+                "supported": true,
+                "effort": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              }
+            },
+            "limit": {
+              "context": 1048576,
+              "output": 65536
+            },
+            "cost": {
+              "input": 2,
+              "output": 10
+            },
+            "modelID": "gemini-4-argon"
+          },
+        "glm-5.3": {
+            "name": "GLM 5.3 (Go)",
+            "family": "glm",
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": true,
+              "reasoning": {
+                "supported": true,
+                "effort": [
+                  "low",
+                  "high",
+                  "max"
+                ]
+              }
+            },
+            "compatibility": {
+              "reasoningField": "reasoning_content"
+            },
+            "limit": {
+              "context": 1000000,
+              "output": 131072
+            },
+            "cost": {
+              "input": 1.4,
+              "output": 4.4
+            },
+            "modelID": "glm-5.3"
+          },
+        "glm-5.3-flash": {
+            "name": "GLM 5.3 Flash (Go)",
+            "family": "glm-flash",
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text",
+                "image",
+                "video"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": true,
+              "reasoning": {
+                "supported": true,
+                "effort": [
+                  "low",
+                  "high",
+                  "max"
+                ]
+              }
+            },
+            "compatibility": {
+              "reasoningField": "reasoning_content"
+            },
+            "limit": {
+              "context": 1000000,
+              "output": 131072
+            },
+            "cost": {
+              "input": 0.15,
+              "output": 0.5
+            },
+            "modelID": "glm-5.3-flash"
+          },
+        "gpt-5.6-luna": {
+            "name": "GPT 5.6 Luna (Go)",
+            "family": "gpt-luna",
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text",
+                "image",
+                "pdf"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": true,
+              "reasoning": {
+                "supported": true,
+                "effort": [
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            },
+            "limit": {
+              "context": 1050000,
+              "output": 128000,
+              "input": 922000
+            },
+            "cost": {
+              "input": 0.2,
+              "output": 1.2
+            },
+            "modelID": "gpt-5.6-luna"
+          },
+        "gpt-6-luna": {
+            "name": "GPT 6 Luna (Go)",
+            "family": "gpt-luna",
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text",
+                "image",
+                "pdf"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": true,
+              "reasoning": {
+                "supported": true,
+                "effort": [
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            },
+            "limit": {
+              "context": 1050000,
+              "output": 128000,
+              "input": 922000
+            },
+            "cost": {
+              "input": 0.1,
+              "output": 0.5
+            },
+            "modelID": "gpt-6-luna"
+          },
+        "grok-4.7": {
+            "name": "Grok 4.7 (Go)",
+            "family": "grok",
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text",
+                "image",
+                "pdf"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": true,
+              "reasoning": {
+                "supported": true,
+                "effort": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh"
+                ]
+              }
+            },
+            "limit": {
+              "context": 500000,
+              "output": 500000
+            },
+            "cost": {
+              "input": 2,
+              "output": 6
+            },
+            "modelID": "grok-4.7"
+          },
+        "hy3": {
+            "name": "Hy3 (Go)",
+            "family": "Hy",
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": true,
+              "reasoning": {
+                "supported": true,
+                "effort": [
+                  "none",
+                  "low",
+                  "high"
+                ]
+              }
+            },
+            "limit": {
+              "context": 256000,
+              "output": 128000,
+              "input": 192000
+            },
+            "cost": {
+              "input": 0.14,
+              "output": 0.58
+            },
+            "modelID": "hy3"
+          },
+        "hy4": {
+            "name": "Hy4 (Go)",
+            "family": "Hy",
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text",
+                "image"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": true,
+              "reasoning": {
+                "supported": true,
+                "effort": [
+                  "none",
+                  "high"
+                ]
+              }
+            },
+            "limit": {
+              "context": 1048576,
+              "output": 65536,
+              "input": 983010
+            },
+            "cost": {
+              "input": 0.834,
+              "output": 2.501
+            },
+            "modelID": "hy4"
+          },
+        "hy4-preview": {
+            "name": "Hy4 Preview (Go)",
+            "family": "Hy",
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": true,
+              "reasoning": {
+                "supported": true,
+                "effort": [
+                  "none",
+                  "high"
+                ]
+              }
+            },
+            "limit": {
+              "context": 1024000,
+              "output": 64000
+            },
+            "cost": {
+              "input": 0.834,
+              "output": 2.501
+            },
+            "modelID": "hy4-preview"
+          },
+        "iceman-contributor-free": {
+            "name": "Iceman Contributor Free (Go)",
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": false,
+              "reasoning": {
+                "supported": true
+              }
+            },
+            "limit": {
+              "context": 262144,
+              "output": 131072
+            },
+            "cost": {
+              "input": 0,
+              "output": 0
+            },
+            "modelID": "iceman-contributor-free"
+          },
+        "kimi-k3": {
+            "name": "Kimi K3 (Go)",
+            "family": "kimi-k3",
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text",
+                "image",
+                "video"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": false,
+              "reasoning": {
+                "supported": true,
+                "effort": [
+                  "max"
+                ]
+              }
+            },
+            "compatibility": {
+              "reasoningField": "reasoning_content"
+            },
+            "limit": {
+              "context": 1048576,
+              "output": 131072
+            },
+            "cost": {
+              "input": 3,
+              "output": 15
+            },
+            "modelID": "kimi-k3"
+          },
+        "kimi-k3.1-pro": {
+            "name": "Kimi K3.1 Pro (Go)",
+            "family": "kimi-k3",
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text",
+                "image",
+                "video"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": false,
+              "reasoning": {
+                "supported": true,
+                "effort": [
+                  "low",
+                  "high",
+                  "max"
+                ]
+              }
+            },
+            "compatibility": {
+              "reasoningField": "reasoning_content"
+            },
+            "limit": {
+              "context": 1048576,
+              "output": 131072
+            },
+            "cost": {
+              "input": 2,
+              "output": 10
+            },
+            "modelID": "kimi-k3.1-pro"
+          },
+        // 2026-11-30: hy4-flash-free was retired by the Go gateway (410 ModelDeprecated,
+        // replacement hy4-flash). hy4-flash is list-priced 0.07/0.281 but bills inside the
+        // Go subscription allowance (probe: billing_source go-plus, cost 0).
+        "hy4-flash": {
+            "name": "HY4 Flash (Go)",
+            "family": "hy4",
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text",
+                "image"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": true,
+              "reasoning": {
+                "supported": true,
+                "effort": [
+                  "none",
+                  "high"
+                ]
+              }
+            },
+            "limit": {
+              "context": 1048576,
+              "output": 65536,
+              "input": 983040
+            },
+            "cost": {
+              "input": 0.07,
+              "output": 0.281
+            },
+            "modelID": "hy4-flash"
+          },
+
+        "longcat-2.5": {
+          "name": "LongCat 2.5 (Go)",
+          "family": "longcat",
+          "capabilities": { "tools": true, "output": ["text"] },
+          "modelID": "longcat-2.5"
+        },
+
+        "qwen4-max": {
+          "name": "Qwen4 Max (Go)",
+          "family": "qwen",
+          "capabilities": { "tools": true, "output": ["text"] },
+          "modelID": "qwen4-max"
+        },
+        "mimo-v2.6-flash": {
+            "name": "MiMo V2.6 Flash (Go)",
+            "family": "mimo",
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text",
+                "image",
+                "audio",
+                "video"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": true,
+              "reasoning": {
+                "supported": true
+              }
+            },
+            "compatibility": {
+              "reasoningField": "reasoning_content"
+            },
+            "limit": {
+              "context": 1048576,
+              "output": 131072
+            },
+            "cost": {
+              "input": 0.14,
+              "output": 0.28
+            },
+            "modelID": "mimo-v2.6-flash"
+          },
+        "mimo-v2.6-pro": {
+            "name": "MiMo V2.6 Pro (Go)",
+            "family": "mimo",
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text",
+                "image",
+                "audio",
+                "video"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": true,
+              "reasoning": {
+                "supported": true
+              }
+            },
+            "compatibility": {
+              "reasoningField": "reasoning_content"
+            },
+            "limit": {
+              "context": 1048576,
+              "output": 131072
+            },
+            "cost": {
+              "input": 0.435,
+              "output": 0.87
+            },
+            "modelID": "mimo-v2.6-pro"
+          },
+        "minimax-m3": {
+            "name": "Minimax M3 (Go)",
+            "family": "minimax-m3",
+            "package": "@opencode/ai/providers/anthropic",
+            "settings": {
+              "baseURL": "https://opencode.ai/inference/go/anthropic/v1"
+            },
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text",
+                "image",
+                "video"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": true,
+              "reasoning": {
+                "supported": true,
+                "toggle": true
+              }
+            },
+            "limit": {
+              "context": 1000000,
+              "output": 131072
+            },
+            "cost": {
+              "input": 0.3,
+              "output": 1.2
+            },
+            "modelID": "minimax-m3"
+          },
+        "minimax-m3.1-flash": {
+            "name": "Minimax M3.1 Flash (Go)",
+            "family": "minimax",
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text",
+                "image",
+                "video"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": true,
+              "reasoning": {
+                "supported": true,
+                "effort": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            },
+            "compatibility": {
+              "reasoningField": "reasoning_content"
+            },
+            "limit": {
+              "context": 1000000,
+              "output": 512000
+            },
+            "cost": {
+              "input": 0.15,
+              "output": 0.6
+            },
+            "modelID": "minimax-m3.1-flash"
+          },
+        "muse-spark-1.2-contributor": {
+            "name": "Muse Spark 1.2 Contributor (Go)",
+            "family": "muse",
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text",
+                "image",
+                "video",
+                "pdf",
+                "audio"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": true,
+              "reasoning": {
+                "supported": true,
+                "effort": [
+                  "minimal",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh"
+                ]
+              }
+            },
+            "limit": {
+              "context": 1048576,
+              "output": 131072
+            },
+            "cost": {
+              "input": 0.1,
+              "output": 0.2
+            },
+            "modelID": "muse-spark-1.2-contributor"
+          },
+        "muse-spark-1.3-contributor": {
+            "name": "Muse Spark 1.3 Contributor (Go)",
+            "family": "muse",
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text",
+                "image",
+                "video",
+                "pdf",
+                "audio"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": true,
+              "reasoning": {
+                "supported": true,
+                "effort": [
+                  "minimal",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh"
+                ]
+              }
+            },
+            "limit": {
+              "context": 1048576,
+              "output": 131072
+            },
+            "cost": {
+              "input": 0.1,
+              "output": 0.2
+            },
+            "modelID": "muse-spark-1.3-contributor"
+          },
+        "qwen3.7-plus": {
+            "name": "Qwen3.7 Plus (Go)",
+            "family": "qwen3.7-plus",
+            "package": "@opencode/ai/providers/anthropic",
+            "settings": {
+              "baseURL": "https://opencode.ai/inference/go/anthropic/v1"
+            },
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text",
+                "image",
+                "video"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": true,
+              "reasoning": {
+                "supported": true,
+                "toggle": true,
+                "budget": {
+                  "max": 262144
+                }
+              }
+            },
+            "limit": {
+              "context": 1000000,
+              "output": 65536
+            },
+            "cost": {
+              "input": 0.4,
+              "output": 1.6
+            },
+            "modelID": "qwen3.7-plus"
+          },
+        "qwen3.8-flash": {
+            "name": "Qwen3.8 Flash (Go)",
+            "family": "qwen",
+            "package": "@opencode/ai/providers/anthropic",
+            "settings": {
+              "baseURL": "https://opencode.ai/inference/go/anthropic/v1"
+            },
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text",
+                "image",
+                "video"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": true,
+              "reasoning": {
+                "supported": true,
+                "toggle": true,
+                "effort": [
+                  "low",
+                  "medium",
+                  "xhigh"
+                ]
+              }
+            },
+            "limit": {
+              "context": 1000000,
+              "output": 131072
+            },
+            "cost": {
+              "input": 0.15,
+              "output": 0.47
+            },
+            "modelID": "qwen3.8-flash"
+          },
+        "qwen3.8-max": {
+            "name": "Qwen3.8 Max (Go)",
+            "family": "qwen3.8-max",
+            "package": "@opencode/ai/providers/anthropic",
+            "settings": {
+              "baseURL": "https://opencode.ai/inference/go/anthropic/v1"
+            },
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text",
+                "image",
+                "video"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": true,
+              "reasoning": {
+                "supported": true,
+                "toggle": true,
+                "effort": [
+                  "low",
+                  "medium",
+                  "xhigh"
+                ],
+                "budget": {
+                  "max": 262144
+                }
+              }
+            },
+            "limit": {
+              "context": 1000000,
+              "output": 131072
+            },
+            "cost": {
+              "input": 2,
+              "output": 6
+            },
+            "modelID": "qwen3.8-max"
+          },
+        "step-5": {
+            "name": "Step 5 (Go)",
+            "capabilities": {
+              "tools": true,
+              "input": [
+                "text",
+                "image",
+                "video"
+              ],
+              "output": [
+                "text"
+              ],
+              "temperature": true,
+              "reasoning": {
+                "supported": true,
+                "effort": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              }
+            },
+            "compatibility": {
+              "reasoningField": "reasoning_content"
+            },
+            "limit": {
+              "context": 1000000,
+              "output": 65536,
+              "input": 1000000
+            },
+            "cost": {
+              "input": 1,
+              "output": 2.7
+            },
+            "modelID": "step-5"
+          },
+          // Embedding lanes: probed with POST /embeddings (dims 1536 / 4096 / 3072).
+          "text-embedding-3-small": {
+            "name": "text-embedding-3-small (Go)",
+            "family": "text-embedding",
+            "type": "embedding",
+            "package": "@opencode/ai/providers/openai",
+            "capabilities": { "tools": false, "input": ["text"], "output": ["embedding"], "temperature": false },
+            "limit": { "context": 8192, "input": 8192, "output": 0 },
+            "cost": { "input": 0.02, "output": 0 },
+            "modelID": "text-embedding-3-small"
+          },
+          "qwen3-embedding-8b": {
+            "name": "Qwen3 Embedding 8B (Go)",
+            "family": "qwen-embedding",
+            "type": "embedding",
+            "package": "@opencode/ai/providers/openai-compatible/embeddings",
+            "capabilities": { "tools": false, "input": ["text"], "output": ["embedding"], "temperature": false },
+            "limit": { "context": 32768, "input": 32768, "output": 0 },
+            "cost": { "input": 0.01, "output": 0 },
+            "modelID": "qwen3-embedding-8b"
+          },
+          "gemini-embedding-2": {
+            "name": "Gemini Embedding 2 (Go)",
+            "family": "gemini-embedding",
+            "type": "embedding",
+            "package": "@opencode/ai/providers/openai-compatible/embeddings",
+            "capabilities": { "tools": false, "input": ["text", "image/jpeg", "image/png"], "output": ["embedding"], "temperature": false },
+            "limit": { "context": 8192, "input": 8192, "output": 3072 },
+            "cost": { "input": 0.2, "output": 0 },
+            "modelID": "gemini-embedding-2"
+          },
+          // Decision lanes: probed via POST /systemone/v1/systemone (noul answers, cost 0).
+          // Report only — do NOT switch the fleet TypeSafe/jev default without Mark.
+          "jev-1.14": {
+            "name": "Jev 1.14 (Go System One)",
+            "family": "jev",
+            "releaseDate": "2026-10-14",
+            "type": "decision",
+            "package": "@opencode/ai/providers/opencode/decisions",
+            "settings": { "baseURL": "https://opencode.ai/inference/go/systemone/v1" },
+            "capabilities": { "tools": false, "input": ["text", "image/jpeg", "image/png"], "output": ["text"], "reasoning": { "supported": false }, "temperature": false },
+            "limit": { "context": 64000 },
+            "cost": { "input": 0.042, "output": 0 },
+            "modelID": "jev-1.14"
+          },
+          "gemini-decision-1": {
+            "name": "Gemini Decision 1 (Go System One)",
+            "family": "gemini-decision",
+            "releaseDate": "2026-11-11",
+            "type": "decision",
+            "package": "@opencode/ai/providers/opencode/decisions",
+            "settings": { "baseURL": "https://opencode.ai/inference/go/systemone/v1" },
+            "capabilities": { "tools": false, "input": ["text", "image/jpeg", "image/png"], "output": ["text"], "reasoning": { "supported": false }, "temperature": false },
+            "limit": { "context": 262144 },
+            "cost": { "input": 0.1, "output": 0 },
+            "modelID": "gemini-decision-1"
+          },
+          "gpt-6-luna-decision": {
+            "name": "GPT-6 Luna Decision (Go System One)",
+            "family": "gpt-luna",
+            "releaseDate": "2026-09-22",
+            "type": "decision",
+            "package": "@opencode/ai/providers/opencode/decisions",
+            "settings": { "baseURL": "https://opencode.ai/inference/go/systemone/v1" },
+            "capabilities": { "tools": false, "input": ["text", "image/jpeg", "image/png"], "output": ["text"], "reasoning": { "supported": false }, "temperature": true },
+            "limit": { "context": 1050000, "input": 922000, "output": 128000 },
+            "cost": { "input": 0.1, "output": 0 },
+            "modelID": "gpt-6-luna-decision"
+          }
+      }
+    },
+    "opencode-go-botspace": {
+      "name": "opencode-go-botspace",
+      // P3-2: no local "models" block is intentional — this is a raw passthrough to
+      // the Go inference endpoint; models are discovered from its /v1/models list.
+      // Unlike "opencode-go" it pins no custom model definitions. Do not wildcard-copy.
+      "env": [
+        "OPENCODE_API_KEY_BOTSPACE"
+      ],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://opencode.ai/inference/go/openai/v1"
+      },
+      "headers": {
+        "x-opencode-session": "oc-fleet-botspace",
+        "User-Agent": "opencode-fleet/1.0"
+      }
+    },
+    "openrouter-free": {
+      "name": "openrouter-free",
+      "env": [
+        "OPENROUTER_API_KEY"
+      ],
+      "package": "aisdk:@ai-sdk/openai-compatible",
+      "settings": {
+        "baseURL": "https://openrouter.ai/api/v1"
+      },
+      "models": {
+        "google/gemma-4-26b-a4b-it:free": {
+          "name": "Google: Gemma 4 26B A4B  (free)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image",
+              "video"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 262144,
+            "output": 32768
+          },
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "modelID": "google/gemma-4-26b-a4b-it:free"
+        },
+        "google/gemma-4-31b-it:free": {
+          "name": "Google: Gemma 4 31B (free)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image",
+              "video"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 262144,
+            "output": 32768
+          },
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "modelID": "google/gemma-4-31b-it:free"
+        },
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": {
+          "name": "NVIDIA: Nemotron 3 Nano Omni (free)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "audio",
+              "image",
+              "video"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 256000,
+            "output": 65536
+          },
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "modelID": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
+        },
+        "nvidia/nemotron-3-ultra-550b-a55b:free": {
+          "name": "NVIDIA: Nemotron 3 Ultra (free)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 65536
+          },
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "modelID": "nvidia/nemotron-3-ultra-550b-a55b:free"
+        },
+        "nvidia/nemotron-3.5-lightning:free": {
+          "name": "NVIDIA: Nemotron 3.5 Lightning (free)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 65536
+          },
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "modelID": "nvidia/nemotron-3.5-lightning:free"
+        },
+        "openrouter/free": {
+          "name": "Free Models Router",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 200000,
+            "output": 32768
+          },
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "modelID": "openrouter/free"
+        },
+        "recursive/flint-v1.0:free": {
+          "name": "Recursive: Flint (free)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 262144,
+            "output": 235929
+          },
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "modelID": "recursive/flint-v1.0:free"
+        },
+        "nvidia/nemotron-3.5-super-vl:free": {
+          "name": "NVIDIA: Nemotron 3.5 Super VL (free)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image",
+              "video"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 131072
+          },
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "modelID": "nvidia/nemotron-3.5-super-vl:free"
+        }
+      }
+    },
+    "xiaomi": {
+      "name": "xiaomi",
+      "env": [
+        "XIAOMI_TOKENPLAN_KEY"
+      ],
+      "package": "aisdk:@ai-sdk/openai-compatible",
+      "settings": {
+        "baseURL": "https://token-plan-sgp.xiaomimimo.com/v1"
+      },
+      "models": {
+        "mimo-v2.6-flash": {
+          "name": "MiMo-V2.6-Flash",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ],
+            "reasoning": {
+              "supported": true,
+              "toggle": true
+            }
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 131072
+          },
+          "cost": {
+            "input": 0.14,
+            "output": 0.28
+          },
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "body": {
+            "thinking": {
+              "type": "enabled"
+            }
+          },
+          "variants": [
+            {
+              "id": "thinking",
+              "body": {
+                "thinking": {
+                  "type": "enabled"
+                }
+              }
+            },
+            {
+              "id": "none",
+              "body": {
+                "thinking": {
+                  "type": "disabled"
+                }
+              }
+            }
+          ],
+          "modelID": "mimo-v2.6-flash"
+        },
+        "mimo-v2.6-pro": {
+          "name": "MiMo-V2.6-Pro",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ],
+            "reasoning": {
+              "supported": true,
+              "toggle": true
+            }
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 131072
+          },
+          "cost": {
+            "input": 0.435,
+            "output": 0.87
+          },
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "body": {
+            "thinking": {
+              "type": "enabled"
+            }
+          },
+          "variants": [
+            {
+              "id": "thinking",
+              "body": {
+                "thinking": {
+                  "type": "enabled"
+                }
+              }
+            },
+            {
+              "id": "none",
+              "body": {
+                "thinking": {
+                  "type": "disabled"
+                }
+              }
+            }
+          ],
+          "modelID": "mimo-v2.6-pro"
+        },
+        "mimo-v2.6-pro-ultraspeed": {
+          "name": "MiMo-V2.6-Pro-UltraSpeed",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ],
+            "reasoning": {
+              "supported": true,
+              "toggle": true
+            }
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 131072
+          },
+          "cost": {
+            "input": 0.435,
+            "output": 0.87
+          },
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "body": {
+            "thinking": {
+              "type": "enabled"
+            }
+          },
+          "variants": [
+            {
+              "id": "thinking",
+              "body": {
+                "thinking": {
+                  "type": "enabled"
+                }
+              }
+            },
+            {
+              "id": "none",
+              "body": {
+                "thinking": {
+                  "type": "disabled"
+                }
+              }
+            }
+          ],
+          "modelID": "mimo-v2.6-pro-ultraspeed"
+        },
+        "mimo-v2.5-asr": {
+          "name": "MiMo V2.5 ASR (voice input)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 131072
+          },
+          "cost": {
+            "input": 0.14,
+            "output": 0.28
+          },
+          "modelID": "mimo-v2.5-asr"
+        },
+        "mimo-v2.5-tts": {
+          "name": "MiMo V2.5 TTS (voice output)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 8192,
+            "output": 8192
+          },
+          "cost": {
+            "input": 0.14,
+            "output": 0.28
+          },
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "modelID": "mimo-v2.5-tts"
+        },
+        "mimo-v2.5-tts-voiceclone": {
+          "name": "MiMo V2.5 TTS VoiceClone",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 8192,
+            "output": 8192
+          },
+          "cost": {
+            "input": 0.14,
+            "output": 0.28
+          },
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "modelID": "mimo-v2.5-tts-voiceclone"
+        },
+        "mimo-v2.5-tts-voicedesign": {
+          "name": "MiMo V2.5 TTS VoiceDesign",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 8192,
+            "output": 8192
+          },
+          "cost": {
+            "input": 0.14,
+            "output": 0.28
+          },
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "modelID": "mimo-v2.5-tts-voicedesign"
+        }
+      }
+    },
+    "inceptionlabs": {
+      "name": "inceptionlabs",
+      "env": [
+        "INCEPTIONLABS_API_KEY"
+      ],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://api.inceptionlabs.ai/v1",
+        "apiKey": "{file:~/.config/opencode/inceptionlabs.key}"
+      },
+      "models": {
+        "mercury-2": {
+          "name": "Inception Mercury 2 (diffusion LLM)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 32768,
+            "output": 16384
+          },
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          }
+        },
+        "mercury-2.5": {
+          "name": "Inception Mercury 2.5 (diffusion LLM)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 32768,
+            "output": 16384
+          },
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          }
+        },
+        "mercury-3": {
+          "name": "Inception Mercury 3 (diffusion LLM)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 32768,
+            "output": 16384
+          },
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          }
+        },
+        "mercury-decide": {
+          "name": "Inception Mercury Decide (diffusion LLM)",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 32768,
+            "output": 16384
+          },
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          }
+        }
+      }
+    }
+  },
+  "websearch": {
+    // Mark 2026-11-23: default to OpenCode own search lane (default workspace has credits).
+    // The 2026-11-12 HTTP 402 was an empty Console balance; reverted then, restored now.
+    // If the "opencode" provider is unavailable, fall back to "exa".
+    "provider": "opencode"
+  },
+  // Warming DISABLED 2026-11-03 (Mark: "why are there keep alive probes happening").
+  // OpenCode's WarmingPlugin sent a keep-alive completion every 4 min to every session
+  // used in the last `duration`, replaying each session's full context (~22-25K tokens).
+  // On the llama-swap factory that forced 23GB exclusive-group models to swap forever
+  // (mellum Q6 <-> ud3-q5-256k), and on cloud lanes it burned quota for no benefit.
+  // Re-enable deliberately as {"interval": "30 minutes", "duration": "30 minutes"} if
+  // prompt-cache warmth is ever worth it. It CAN now be scoped per provider/model via
+  // providers.<id>.settings.cache.warming (verified against docs 2026-11-10) — so a
+  // narrow re-enable is possible, but the factory-swap hazard above still applies.
+  "warming": false,
+  // small_model REMOVED 2026-11-10: deprecated in the v2 schema and ignored by OpenCode
+  // (it resolved to null while xiaomi/mimo-v2.6-flash itself resolves fine). Title
+  // generation and other small tasks now follow the defaults. Do not re-add it.
+  // Plugin set for OpenCode v2 (0.0.0-dev-146). Every entry below loads cleanly.
+  // Deliberately NOT configured (v1 plugin API, no v2 build on npm as of 2026-10-28):
+  //   @openspoon/subtask2@0.3.9  - v1 default export; v2 ships task/subagent instead
+  //   opencode-conductor@1.0.6   - v1 named export, no default definition
+  //   micode@0.11.0              - v1 named exports, no default definition
+  //   opencode-vibeguard@0.1.0   - v1 named export, no default definition
+  // opencode-pty@0.4.0 ships a ./v2 entrypoint, but the loader takes the package
+  // root entry only (a subpath in the package spec fails npm install); v2 has a
+  // built-in PTY service, so it is not needed.
+  // shell-safety is vendored (patched for the bundled effect@4.0.1) - see
+  // local-plugins/shell-safety/NOTES.md.
+  // P1-4: all 13 shell-safety agents below are intentionally "enabled": false —
+  // an inert kill-switch, NOT an active gate. This matches cli.json autoaccept and
+  // permissions[] above (no gates on the local box). Do not assume it is gating.
+  "plugins": [
+    "/home/mark/.local/share/hindsight-coding-agents/node_modules/@vectorize-io/hindsight-coding-agents",
+    "@tarquinen/opencode-dcp@3.2.1",
+    "opencode-goal-plugin@0.11.4",
+    {
+      "package": "/home/mark/.config/opencode/local-plugins/shell-safety",
+      "options": {
+        "endpoint": "https://api.typesafe.ai/v1/systemone",
+        "model": "jev-1.13.0",
+        "apiKeyEnv": "TYPESAFE_API_KEY",
+        "timeoutMs": 15000,
+        "agents": {
+          "build": {
+            "enabled": false,
+            "fallback": "ask",
+            "http": {
+              "methods": [
+                "GET"
+              ]
+            }
+          },
+          "plan": {
+            "enabled": false,
+            "fallback": "ask"
+          },
+          "general": {
+            "enabled": false,
+            "fallback": "ask",
+            "http": {
+              "methods": [
+                "GET"
+              ]
+            }
+          },
+          "explore": {
+            "enabled": false,
+            "fallback": "ask",
+            "http": {
+              "methods": [
+                "GET"
+              ]
+            }
+          },
+          "orchestrator": {
+            "enabled": false,
+            "fallback": "ask"
+          },
+          "reflector": {
+            "enabled": false,
+            "fallback": "ask"
+          },
+          "reviewer": {
+            "enabled": false,
+            "fallback": "ask"
+          },
+          "designer": {
+            "enabled": false,
+            "fallback": "ask"
+          },
+          "inspector_semantic": {
+            "enabled": false,
+            "fallback": "ask"
+          },
+          "smol": {
+            "enabled": false,
+            "fallback": "ask"
+          },
+          "vision": {
+            "enabled": false,
+            "fallback": "ask"
+          },
+          "goal": {
+            "enabled": false,
+            "fallback": "ask"
+          },
+          "goal-verify": {
+            "enabled": false,
+            "fallback": "ask"
+          }
+        }
+      }
+    },
+    "opencode-multikey@0.1.6",
+    "opencode-readseek@0.13.9",
+    "opencode-sesh@2.4.2",
+    "opencode-courier@0.18.5",
+    {
+      "package": "github:jaygupta17/opencode2-telegram",
+      "options": {
+        // P0-1: token moved out of tracked config into a 0600 file; OpenCode {file:...} substitution fills it at load time.
+        "token": "{file:/path/to/telegram-bot-token}",
+        "allowFrom": [8577968711]
+      }
+    }
+  ]
+}
+
