@@ -10,7 +10,7 @@ permissions:
     resource: "*"
     effect: allow
   - action: shell
-    resource: "*rm -rf*"
+    resource: "*--no-preserve-root*"
     effect: deny
   - action: shell
     resource: "*git push*"
@@ -19,7 +19,7 @@ permissions:
     resource: "*mkfs*"
     effect: deny
   - action: shell
-    resource: "*dd if=*"
+    resource: "*dd if=* of=/dev/*"
     effect: deny
 ---
 
