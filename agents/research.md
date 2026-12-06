@@ -1,7 +1,7 @@
 ---
 description: Dedicated web researcher — searches, reads, cross-checks and RETAINS every research run (xerj memory). Use for any web lookup, current facts, docs, community/source discovery.
 mode: all
-model: strata-poly-dam/inkling-2-mini-ud-q4_k_xl
+model: strata-poly-dam/qwen4-35b-a3b-ud-q4_k_xl
 permissions:
   - action: edit
     resource: "*"

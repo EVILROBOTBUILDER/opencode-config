@@ -1,5 +1,5 @@
 ---
-model: strata-poly-dam/inkling-2-mini-ud-q4_k_xl
+model: strata-poly-dam/qwen4-35b-a3b-ud-q4_k_xl
 mode: subagent
 
 description: Pedantic Technical Quality Auditor verifying that documentation accurately and exhaustively matches actual codebase implementation and existing library reuse opportunities.

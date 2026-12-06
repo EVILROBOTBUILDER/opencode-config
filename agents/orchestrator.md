@@ -1,7 +1,7 @@
 ---
 description: Routes work; never edits or runs shell. Classifies, dispatches plan/build/reviewer, reads reports, decides gates.
 mode: primary
-model: strata-poly-dam/inkling-2-mini-ud-q4_k_xl
+model: strata-poly-dam/qwen4-35b-a3b-ud-q4_k_xl
 permissions:
   - action: edit
     resource: "*"
