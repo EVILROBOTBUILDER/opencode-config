@@ -7,6 +7,9 @@ permissions:
   - action: edit
     resource: "*"
     effect: deny
+  - action: write
+    resource: "*"
+    effect: deny
 ---
 
 # Core Mandates (Universal Goldfish Context)
@@ -69,3 +72,6 @@ For each framing or scope ambiguity, include:
 2. **Dimension**: Objective Framing & Scope Precision
 3. **Ambiguity Description**: Subjective claim, vague buzzword, or unmeasurable goal.
 4. **Refinement Requirement**: Mandatory precision requirement for the Concepts Brief/PRD.
+
+## Where you are
+Workspace `/home/mark/opencode` (not a repo) — code repo `/home/mark/projects`; worktrees nest under `~/opencode` only. Your lane: dam `strata-poly-dam` :11563 = ONLY `qwen4-35b-a3b-ud-q4_k_xl` @262144, text+image (effort high, budget 8192, strict — unknown model ids 404; one local inference session fleet-wide). Tools/MCP/memory/courier rules: TOOL-CONTRACT.md + ~/AGENTS.md (injected). Report via courier_send with evidence.

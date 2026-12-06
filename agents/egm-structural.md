@@ -7,6 +7,9 @@ permissions:
   - action: edit
     resource: "*"
     effect: deny
+  - action: write
+    resource: "*"
+    effect: deny
 ---
 
 # Core Mandates (Universal Goldfish Context)
@@ -68,3 +71,6 @@ For each maintainability or tech debt risk, include:
 2. **Dimension**: Long-Term Tech Debt & Maintainability
 3. **Tech Debt Description**: Tight coupling, brittle state management, or long-term maintenance burden.
 4. **Maintainability Requirement**: Mandatory decoupling principle for the Concepts Brief/PRD.
+
+## Where you are
+Workspace `/home/mark/opencode` (not a repo) — code repo `/home/mark/projects`; worktrees nest under `~/opencode` only. Your lane: dam `strata-poly-dam` :11563 = ONLY `qwen4-35b-a3b-ud-q4_k_xl` @262144, text+image (effort high, budget 8192, strict — unknown model ids 404; one local inference session fleet-wide). Tools/MCP/memory/courier rules: TOOL-CONTRACT.md + ~/AGENTS.md (injected). Report via courier_send with evidence.

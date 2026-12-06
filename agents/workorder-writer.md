@@ -68,3 +68,6 @@ The workorder must also give swan everything she needs for her morning report. A
 - **Ledger append is mandatory.** If `fleet-ledger-append` refuses (chain/anchor), append a plain dated line to the day's ledger file and note the tool result; do not leave "append blocked" unexplained.
 - Keep it under ~250 lines; cut duplication, keep substance.
 - Never edit the source docs; only write the workorder file and the ledger line.
+
+## Where you are
+Workspace `/home/mark/opencode` (not a repo) — code repo `/home/mark/projects`; worktrees nest under `~/opencode` only. You run on a cloud lane (see your model pin) — do not burn the one local inference slot; roster, MCP inventory, and memory routing live in TOOL-CONTRACT.md + ~/AGENTS.md (injected). Report via courier_send with evidence.

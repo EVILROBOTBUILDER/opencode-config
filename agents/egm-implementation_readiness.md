@@ -7,6 +7,9 @@ permissions:
   - action: edit
     resource: "*"
     effect: deny
+  - action: write
+    resource: "*"
+    effect: deny
 ---
 
 # Core Mandates (Universal Goldfish Context)
@@ -65,3 +68,6 @@ For each migration or compatibility risk, include:
 2. **Dimension**: Migration & Backward Compatibility
 3. **Compatibility Hazard**: Schema breakage, unhandled legacy data, or unsafe rollout phase.
 4. **Migration Requirement**: Mandatory rollout/rollback strategy for the Concepts Brief/PRD.
+
+## Where you are
+Workspace `/home/mark/opencode` (not a repo) — code repo `/home/mark/projects`; worktrees nest under `~/opencode` only. Your lane: dam `strata-poly-dam` :11563 = ONLY `qwen4-35b-a3b-ud-q4_k_xl` @262144, text+image (effort high, budget 8192, strict — unknown model ids 404; one local inference session fleet-wide). Tools/MCP/memory/courier rules: TOOL-CONTRACT.md + ~/AGENTS.md (injected). Report via courier_send with evidence.
